@@ -1,0 +1,41 @@
+name: phoenix_player
+description: "Phoenix Player for Windows — a desktop music player."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  just_audio: ^0.10.2
+  audio_session: ^0.1.22
+  shared_preferences: ^2.3.2
+  file_picker: ^8.1.2
+  path: ^1.9.0
+  permission_handler: ^11.3.1
+  window_manager: ^0.4.2
+  just_audio_windows: ^0.2.4
+  audio_metadata_reader: ^1.8.1
+  silky_scroll: ^2.7.0
+  # bitsdojo_window: ^0.2.0 - using window_manager instead
+  # just_audio_windows: ^0.2.4 - not available on web
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/phoenix-pic/
+
+  fonts:
+    - family: TiltWarp
+      fonts:
+        - asset: assets/fonts/tiltwarp_regular.ttf

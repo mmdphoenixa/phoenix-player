@@ -1,0 +1,851 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/material.dart';
+import 'package:silky_scroll/silky_scroll.dart';
+
+import '../theme/lark_theme.dart';
+
+/// Shared smooth-scrolling tuning for every scrollable surface (mouse
+/// wheel / trackpad interpolation via silky_scroll). Desktop-tuned:
+/// much shorter than the package default (1600ms — and even 900ms —
+/// feels floaty/laggy under continuous wheel input) and no mobile
+/// stretch-overscroll effect on Windows.
+const silkyScrollConfig = SilkyScrollConfig(
+  silkyScrollDuration: Duration(milliseconds: 500),
+  animationCurve: Curves.easeOutCubic,
+  enableStretchEffect: false,
+);
+
+/// Rebuilds whenever the pointer enters or leaves.
+/// Optimized: uses a ValueNotifier to avoid rebuilding parent widgets.
+class HoverBuilder extends StatefulWidget {
+  const HoverBuilder({
+    super.key,
+    required this.builder,
+    this.cursor = SystemMouseCursors.click,
+  });
+
+  final Widget Function(BuildContext context, bool hovered) builder;
+  final MouseCursor cursor;
+
+  @override
+  State<HoverBuilder> createState() => _HoverBuilderState();
+}
+
+class _HoverBuilderState extends State<HoverBuilder> {
+  final ValueNotifier<bool> _hovered = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _hovered.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: widget.cursor,
+      onEnter: (_) => _hovered.value = true,
+      onExit: (_) => _hovered.value = false,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _hovered,
+        builder: (context, hovered, _) => widget.builder(context, hovered),
+      ),
+    );
+  }
+}
+
+/// Lightweight hover detector that doesn't rebuild - use with a static
+/// Container or conditional mount so hover changes apply instantly.
+class HoverDetector extends StatelessWidget {
+  const HoverDetector({
+    super.key,
+    required this.child,
+    this.onHover,
+    this.cursor = SystemMouseCursors.click,
+  });
+
+  final Widget child;
+  final ValueChanged<bool>? onHover;
+  final MouseCursor cursor;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: cursor,
+      onEnter: (_) => onHover?.call(true),
+      onExit: (_) => onHover?.call(false),
+      child: child,
+    );
+  }
+}
+
+class LarkIconButton extends StatelessWidget {
+  const LarkIconButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+    this.size = 40,
+    this.iconSize = 20,
+    this.active = false,
+    this.activeColor,
+    this.color,
+    this.background,
+    this.badge,
+  });
+
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String? tooltip;
+  final double size;
+  final double iconSize;
+  final bool active;
+  final Color? activeColor;
+  final Color? color;
+  final Color? background;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    final accent = activeColor ?? lark.brandContent;
+    final foreground = active ? accent : (color ?? lark.contentMain);
+    final button = HoverBuilder(
+      cursor: onTap == null
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
+      builder: (context, hovered) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: active
+              ? accent.withValues(alpha: 0.13)
+              : hovered
+              ? (background ?? lark.contentMain.withValues(alpha: 0.07))
+              : Colors.transparent,
+          shape: BoxShape.circle,
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Icon(icon, size: iconSize, color: foreground),
+            if (badge != null)
+              Positioned(top: size * 0.12, right: size * 0.1, child: badge!),
+          ],
+        ),
+      ),
+    );
+
+    final tappable = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        splashFactory: NoSplash.splashFactory,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: button,
+      ),
+    );
+
+    if (tooltip == null) return tappable;
+    return Tooltip(message: tooltip!, child: tappable);
+  }
+}
+
+enum LarkButtonStyle { filled, tonal, outline, ghost }
+
+class LarkButton extends StatelessWidget {
+  const LarkButton({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onPressed,
+    this.style = LarkButtonStyle.filled,
+    this.height = 42,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20),
+    this.expand = false,
+    this.fontSize = 13.5,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+  final LarkButtonStyle style;
+  final double height;
+  final EdgeInsets padding;
+  final bool expand;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    late Color foreground;
+    Border? border;
+
+    switch (style) {
+      case LarkButtonStyle.filled:
+        foreground = lark.isDark ? const Color(0xFF072417) : Colors.white;
+      case LarkButtonStyle.tonal:
+        foreground = lark.brandContent;
+      case LarkButtonStyle.outline:
+        foreground = lark.contentMain;
+        border = Border.all(color: lark.contentMain.withValues(alpha: 0.18));
+      case LarkButtonStyle.ghost:
+        foreground = lark.contentSoft;
+    }
+
+    final child = HoverBuilder(
+      cursor: onPressed == null
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
+      builder: (context, hovered) {
+        final fill = switch (style) {
+          LarkButtonStyle.filled =>
+            hovered
+                ? Color.lerp(lark.brandMain, Colors.white, 0.12)!
+                : lark.brandMain,
+          LarkButtonStyle.tonal => lark.brandContent.withValues(
+            alpha: hovered ? 0.2 : 0.13,
+          ),
+          LarkButtonStyle.outline =>
+            hovered
+                ? lark.contentMain.withValues(alpha: 0.06)
+                : Colors.transparent,
+          LarkButtonStyle.ghost =>
+            hovered
+                ? lark.contentMain.withValues(alpha: 0.06)
+                : Colors.transparent,
+        };
+        return Container(
+          height: height,
+          padding: padding,
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(100),
+            border: border,
+          ),
+          child: Row(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: fontSize + 5, color: foreground),
+                const SizedBox(width: 8),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w600,
+                  color: foreground,
+                  letterSpacing: 0.1,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    return SizedBox(
+      width: expand ? double.infinity : null,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(100),
+          onTap: onPressed,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// A custom seek bar that matches Lark's hairline progress track.
+class LarkSeekBar extends StatefulWidget {
+  const LarkSeekBar({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.onChangeEnd,
+    this.height = 22,
+    this.thickness = 3,
+    this.activeColor,
+    this.trackColor,
+    this.alwaysShowThumb = false,
+    this.thumbRadius = 6,
+    this.expandHitArea = true,
+  });
+
+  final double value;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeEnd;
+  final double height;
+  final double thickness;
+  final Color? activeColor;
+  final Color? trackColor;
+  final bool alwaysShowThumb;
+  final double thumbRadius;
+  final bool expandHitArea;
+
+  @override
+  State<LarkSeekBar> createState() => _LarkSeekBarState();
+}
+
+class _LarkSeekBarState extends State<LarkSeekBar> {
+  bool _hovering = false;
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    final active = widget.activeColor ?? lark.brandContent;
+    final track = widget.trackColor ?? lark.contentMain.withValues(alpha: 0.16);
+    final showThumb = widget.alwaysShowThumb || _hovering || _dragging;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          void update(Offset local) {
+            final next = (local.dx / width).clamp(0.0, 1.0);
+            widget.onChanged(next);
+          }
+
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (details) => update(details.localPosition),
+            onHorizontalDragStart: (details) {
+              setState(() => _dragging = true);
+              update(details.localPosition);
+            },
+            onHorizontalDragUpdate: (details) => update(details.localPosition),
+            onHorizontalDragEnd: (_) {
+              setState(() => _dragging = false);
+              widget.onChangeEnd?.call(widget.value);
+            },
+            onHorizontalDragCancel: () => setState(() => _dragging = false),
+            child: SizedBox(
+              height: widget.height,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _SeekPainter(
+                  value: widget.value.clamp(0.0, 1.0),
+                  active: active,
+                  track: track,
+                  thickness: widget.thickness,
+                  thumb: showThumb ? active : null,
+                  thumbRadius: widget.thumbRadius,
+                  hoverProgress: _hovering && !_dragging,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SeekPainter extends CustomPainter {
+  const _SeekPainter({
+    required this.value,
+    required this.active,
+    required this.track,
+    required this.thickness,
+    required this.thumb,
+    required this.thumbRadius,
+    required this.hoverProgress,
+  });
+
+  final double value;
+  final Color active;
+  final Color track;
+  final double thickness;
+  final Color? thumb;
+  final double thumbRadius;
+  final bool hoverProgress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centerY = size.height / 2;
+    final radius = Radius.circular(thickness);
+    final trackPaint = Paint()..color = track;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, centerY - thickness / 2, size.width, thickness),
+        radius,
+      ),
+      trackPaint,
+    );
+
+    final filled = size.width * value;
+    if (filled > 0) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, centerY - thickness / 2, filled, thickness),
+          radius,
+        ),
+        Paint()
+          ..shader =
+              LinearGradient(colors: [active.withValues(alpha: 0.75), active])
+                  .createShader(
+                    Rect.fromLTWH(0, centerY, math.max(filled, 1), thickness),
+                  ),
+      );
+    }
+
+    if (thumb != null) {
+      canvas.drawCircle(
+        Offset(filled, centerY),
+        thumbRadius + 3,
+        Paint()..color = thumb!.withValues(alpha: 0.18),
+      );
+      canvas.drawCircle(
+        Offset(filled, centerY),
+        thumbRadius,
+        Paint()..color = thumb!,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SeekPainter oldDelegate) =>
+      oldDelegate.value != value ||
+      oldDelegate.active != active ||
+      oldDelegate.thumb != thumb ||
+      oldDelegate.track != track ||
+      oldDelegate.thickness != thickness ||
+      oldDelegate.thumbRadius != thumbRadius;
+}
+
+/// Static "now playing" indicator. Previously every instance ran its own
+/// repeating 60 fps AnimationController (14+ at once across rows/screens);
+/// the bars are now drawn statically, which reads the same at tile size
+/// with zero ticker cost.
+class EqBars extends StatelessWidget {
+  const EqBars({
+    super.key,
+    this.playing = true,
+    this.color,
+    this.size = 18,
+    this.barCount = 4,
+    this.strokeWidth = 2.6,
+  });
+
+  final bool playing;
+  final Color? color;
+  final double size;
+  final int barCount;
+  final double strokeWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _EqPainter(
+          color: color ?? context.lark.brandContent,
+          bars: playing
+              ? const [0.85, 0.5, 0.95, 0.65]
+              : const [0.5, 0.32, 0.62, 0.42],
+          strokeWidth: strokeWidth,
+          barCount: barCount,
+        ),
+      ),
+    );
+  }
+}
+
+class _EqPainter extends CustomPainter {
+  const _EqPainter({
+    required this.color,
+    required this.strokeWidth,
+    this.barCount = 4,
+    this.bars = const [],
+  });
+
+  final Color color;
+  final double strokeWidth;
+  final int barCount;
+  final List<double> bars;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    final gap = barCount > 1
+        ? (size.width - barCount * strokeWidth) / (barCount - 1)
+        : 0.0;
+    for (var i = 0; i < barCount; i++) {
+      final value = bars.isNotEmpty ? bars[i % bars.length] : 0.5;
+      final barHeight = size.height * value;
+      final x = strokeWidth / 2 + i * (strokeWidth + gap);
+      canvas.drawLine(
+        Offset(x, (size.height - barHeight) / 2 + barHeight),
+        Offset(x, (size.height - barHeight) / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EqPainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.barCount != barCount ||
+      !listEquals(oldDelegate.bars, bars);
+}
+
+/// A larger decorative waveform for hero cards and the full player.
+class Waveform extends StatelessWidget {
+  const Waveform({
+    super.key,
+    this.color,
+    this.progress,
+    this.barCount = 64,
+    this.seed = 7,
+    this.animate = false,
+    this.height = 56,
+  });
+
+  final Color? color;
+  final double? progress;
+  final int barCount;
+  final int seed;
+  final bool animate;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    final active = color ?? lark.brandContent;
+    final painter = _WavePainter(
+      active: active,
+      inactive: lark.contentMain.withValues(alpha: 0.16),
+      progress: progress,
+      barCount: barCount,
+      seed: seed,
+    );
+    // Intentionally static even when [animate] is set: a repeating ticker
+    // behind the progress bar cost a full repaint every frame.
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(painter: painter),
+    );
+  }
+}
+
+class _WavePainter extends CustomPainter {
+  _WavePainter({
+    required this.active,
+    required this.inactive,
+    required this.barCount,
+    required this.seed,
+    this.progress,
+    this.phase = 0,
+  });
+
+  final Color active;
+  final Color inactive;
+  final int barCount;
+  final int seed;
+  final double? progress;
+  final double phase;
+
+  _WavePainter withPhase(double value) => _WavePainter(
+    active: active,
+    inactive: inactive,
+    barCount: barCount,
+    seed: seed,
+    progress: progress,
+    phase: value,
+  );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rnd = math.Random(seed);
+    final gap = size.width / barCount;
+    final barWidth = math.max(2.0, gap * 0.45);
+    final paint = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = barWidth;
+    for (var i = 0; i < barCount; i++) {
+      final base =
+          0.16 +
+          rnd.nextDouble() * 0.55 +
+          0.24 * math.sin(phase * math.pi * 2 + i * 0.35);
+      final normalized = base.clamp(0.1, 1.0);
+      final barHeight = size.height * normalized;
+      final x = gap * i + gap / 2;
+      final played = progress == null || (i / barCount) <= progress!;
+      paint.color = played ? active.withValues(alpha: 0.75) : inactive;
+      canvas.drawLine(
+        Offset(x, (size.height - barHeight) / 2),
+        Offset(x, (size.height + barHeight) / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WavePainter oldDelegate) =>
+      oldDelegate.phase != phase ||
+      oldDelegate.progress != progress ||
+      oldDelegate.active != active ||
+      oldDelegate.inactive != inactive;
+}
+
+class SectionHeader extends StatelessWidget {
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    return Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: context.texts.headlineSmall?.copyWith(
+                    fontSize: 19,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle!,
+                    style: context.texts.bodySmall?.copyWith(
+                      color: lark.contentSoft,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (actionLabel != null)
+            HoverBuilder(
+              builder: (context, hovered) => InkWell(
+                splashFactory: NoSplash.splashFactory,
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
+                hoverColor: Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                onTap: onAction,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    actionLabel!,
+                    style: context.texts.labelLarge?.copyWith(
+                      color: hovered ? lark.contentMain : lark.contentSoft,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class LarkChip extends StatelessWidget {
+  const LarkChip({
+    super.key,
+    required this.label,
+    this.selected = false,
+    this.onTap,
+    this.icon,
+    this.small = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    return HoverBuilder(
+      cursor: onTap == null
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
+      builder: (context, hovered) {
+        final selectedColor = lark.brandContent;
+        return InkWell(
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(100),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: small ? 12 : 15,
+              vertical: small ? 7 : 9,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(100),
+              color: selected
+                  ? selectedColor.withValues(alpha: 0.14)
+                  : hovered
+                  ? lark.contentMain.withValues(alpha: 0.09)
+                  : lark.bgOverlay.withValues(alpha: 0.7),
+              border: Border.all(
+                color: selected
+                    ? selectedColor.withValues(alpha: 0.4)
+                    : lark.contentMain.withValues(alpha: hovered ? 0.12 : 0.06),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: selected ? selectedColor : lark.contentSoft,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: small ? 11.5 : 12.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? selectedColor : lark.contentSoft,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Page heading used across the library screens.
+class PageHeader extends StatelessWidget {
+  const PageHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+    this.eyebrow,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+  final String? eyebrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (eyebrow != null) ...[
+                Text(
+                  eyebrow!.toUpperCase(),
+                  style: context.texts.labelSmall?.copyWith(
+                    color: lark.brandContent,
+                    letterSpacing: 1.6,
+                    fontSize: 10.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                title,
+                style: context.texts.headlineLarge?.copyWith(fontSize: 30),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  subtitle!,
+                  style: context.texts.bodyLarge?.copyWith(
+                    color: lark.contentSoft,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        for (var i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          actions[i],
+        ],
+      ],
+    );
+  }
+}
+
+void showLarkSnack(BuildContext context, String message, {IconData? icon}) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      duration: const Duration(seconds: 2),
+      width: 340,
+      content: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: context.lark.brandContent),
+            const SizedBox(width: 10),
+          ],
+          Expanded(child: Text(message)),
+        ],
+      ),
+    ),
+  );
+}

@@ -1,0 +1,659 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:developer' as dev;
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:audio_metadata_reader/audio_metadata_reader.dart' as amr;
+import 'package:flutter/foundation.dart' show compute;
+import 'package:path/path.dart' as p;
+import 'package:file_picker/file_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../data/library.dart';
+import 'audio_metadata_parser.dart';
+
+/// Scans music folders and builds a library from actual files.
+class LibraryScanner {
+  static const _supportedExtensions = {
+    '.mp3',
+    '.flac',
+    '.wav',
+    '.ogg',
+    '.m4a',
+    '.aac',
+    '.opus',
+    '.wma',
+    '.alac',
+    '.aiff',
+    '.aif',
+    '.oga',
+  };
+
+  static bool isSupportedAudioPath(String path) =>
+      _supportedExtensions.contains(p.extension(path).toLowerCase());
+
+  /// In-memory metadata reuse keyed by path, validated by size+mtime —
+  /// the in-session equivalent of Dopamine's TrackVerifier: a rescan
+  /// (startup, manual refresh, folder-watcher event) re-parses only
+  /// new/changed files instead of every file in the library. Entries for
+  /// files that disappear are pruned on the next scan of their folder.
+  static final _metadataCache =
+      <String, ({int size, DateTime modified, ScannedSong song})>{};
+
+  // --- Persistent metadata cache (folder structure/metadata only) ---
+  // Survives restarts in %APPDATA%\PhoenixPlayer\library_cache.json.
+  // Entries store path+size+mtime-validated tag fields but never audio
+  // or picture bytes. Files WITH embedded pictures are deliberately not
+  // served from disk (their covers would be lost), so they re-parse on
+  // restart exactly as before; picture-free files skip parsing entirely.
+  static bool get _diskCacheDisabled =>
+      Platform.environment.containsKey('FLUTTER_TEST');
+
+  static String? get _diskCachePath {
+    if (_diskCacheDisabled) return null;
+    try {
+      final appData = Platform.environment['APPDATA'];
+      if (appData == null || appData.isEmpty) return null;
+      return '$appData${Platform.pathSeparator}PhoenixPlayer'
+          '${Platform.pathSeparator}library_cache.json';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Map<String, Map<String, dynamic>>? _diskCache;
+  static Timer? _diskCacheSaveTimer;
+
+  static Map<String, Map<String, dynamic>> _loadDiskCache() {
+    final loaded = _diskCache;
+    if (loaded != null) return loaded;
+    final cache = <String, Map<String, dynamic>>{};
+    try {
+      final path = _diskCachePath;
+      if (path != null) {
+        final file = File(path);
+        if (file.existsSync()) {
+          final decoded = jsonDecode(file.readAsStringSync());
+          if (decoded is Map<String, dynamic>) {
+            for (final entry in decoded.entries) {
+              if (entry.value is Map) {
+                cache[entry.key] = (entry.value as Map).cast<String, dynamic>();
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // Corrupt/unreadable cache: start empty, it rewrites itself.
+    }
+    return _diskCache = cache;
+  }
+
+  static void _scheduleDiskCacheSave() {
+    if (_diskCacheDisabled) return;
+    _diskCacheSaveTimer?.cancel();
+    _diskCacheSaveTimer = Timer(const Duration(seconds: 1), () {
+      unawaited(_saveDiskCache());
+    });
+  }
+
+  static Future<void> _saveDiskCache() async {
+    final path = _diskCachePath;
+    final cache = _diskCache;
+    if (path == null || cache == null) return;
+    try {
+      final file = File(path);
+      await file.parent.create(recursive: true);
+      await file.writeAsString(jsonEncode(cache), flush: true);
+    } catch (_) {
+      // Cache persistence is best-effort only.
+    }
+  }
+
+  static ScannedSong? _songFromDiskEntry(String path, Map<String, dynamic> e) {
+    try {
+      return ScannedSong(
+        id: path,
+        title: e['title'] as String? ?? '',
+        artist: e['artist'] as String? ?? '',
+        album: e['album'] as String? ?? '',
+        duration: Duration(
+          milliseconds: (e['durationMs'] as num?)?.toInt() ?? 0,
+        ),
+        filePath: path,
+        fileSize: (e['size'] as num).toInt(),
+        modifiedTime: DateTime.fromMillisecondsSinceEpoch(
+          (e['modifiedMs'] as num).toInt(),
+        ),
+        trackNo: (e['trackNo'] as num?)?.toInt() ?? 0,
+        year: (e['year'] as num?)?.toInt(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Scan a directory recursively for audio files.
+  static Future<List<ScannedSong>> scanDirectory(String directoryPath) async {
+    final directory = Directory(directoryPath);
+    if (!await directory.exists()) return [];
+
+    final files = <File>[];
+    await _collectAudioFiles(directory, files);
+
+    // Stat everything first (cheap async IO): unchanged files are served
+    // from _metadataCache without touching their tags or artwork.
+    final diskCache = _loadDiskCache();
+    final stats = await Future.wait(files.map((file) => file.stat()));
+    final byPath = <String, ScannedSong>{};
+    final toParse = <String>[];
+    final seenPaths = <String>{};
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      final stat = stats[i];
+      if (stat.type != FileSystemEntityType.file) continue;
+      seenPaths.add(file.path);
+      final cached = _metadataCache[file.path];
+      if (cached != null &&
+          cached.size == stat.size &&
+          cached.modified == stat.modified) {
+        byPath[file.path] = cached.song;
+        continue;
+      }
+      // Persistent cache: only picture-free entries are served (see the
+      // _diskCache docs); anything else falls through to a real parse.
+      final disk = diskCache[file.path];
+      if (disk != null &&
+          disk['size'] == stat.size &&
+          disk['modifiedMs'] == stat.modified.millisecondsSinceEpoch &&
+          disk['hasPicture'] != true) {
+        final song = _songFromDiskEntry(file.path, disk);
+        if (song != null) {
+          byPath[file.path] = song;
+          _metadataCache[file.path] = (
+            size: song.fileSize,
+            modified: song.modifiedTime,
+            song: song,
+          );
+          continue;
+        }
+      }
+      toParse.add(file.path);
+    }
+    _metadataCache.removeWhere((path, _) => !seenPaths.contains(path));
+    // Prune disk entries under this directory that no longer exist.
+    final dirPrefix = directoryPath.toLowerCase().replaceAll('/', r'\');
+    final scopedPrefix = dirPrefix.endsWith(r'\') ? dirPrefix : '$dirPrefix\\';
+    final beforeDiskCount = diskCache.length;
+    diskCache.removeWhere(
+      (path, _) =>
+          path.toLowerCase().replaceAll('/', r'\').startsWith(scopedPrefix) &&
+          !seenPaths.contains(path),
+    );
+    if (diskCache.length != beforeDiskCount) _scheduleDiskCacheSave();
+
+    // Parse only new/changed files, in batches on a worker isolate
+    // (Dopamine runs indexing in a Node worker thread for the same
+    // reason: tag parsing must not block the UI isolate). Falls back to
+    // synchronous parsing if the isolate cannot run (e.g. some test
+    // environments).
+    const batchSize = 32;
+    for (var i = 0; i < toParse.length; i += batchSize) {
+      final batch = toParse.sublist(i, math.min(i + batchSize, toParse.length));
+      List<ScannedSong> results;
+      try {
+        results = await compute(_extractMetadataBatch, batch);
+      } catch (_) {
+        results = _extractMetadataBatch(batch);
+      }
+      for (final song in results) {
+        byPath[song.filePath] = song;
+        _metadataCache[song.filePath] = (
+          size: song.fileSize,
+          modified: song.modifiedTime,
+          song: song,
+        );
+        diskCache[song.filePath] = {
+          'size': song.fileSize,
+          'modifiedMs': song.modifiedTime.millisecondsSinceEpoch,
+          'title': song.title,
+          'artist': song.artist,
+          'album': song.album,
+          'durationMs': song.duration.inMilliseconds,
+          'trackNo': song.trackNo,
+          'year': song.year,
+          'hasPicture':
+              song.pictureBytes != null && song.pictureBytes!.isNotEmpty,
+        };
+      }
+      if (results.isNotEmpty) _scheduleDiskCacheSave();
+    }
+
+    // Preserve discovery order.
+    return [
+      for (final file in files)
+        if (byPath[file.path] != null) byPath[file.path]!,
+    ];
+  }
+
+  static Future<void> _collectAudioFiles(
+    Directory dir,
+    List<File> files,
+  ) async {
+    try {
+      await for (final entity in dir.list(recursive: false)) {
+        if (entity is File) {
+          if (isSupportedAudioPath(entity.path)) files.add(entity);
+        } else if (entity is Directory) {
+          await _collectAudioFiles(entity, files);
+        }
+      }
+    } catch (e) {
+      // Ignore permission errors for individual directories
+      dev.log('Error scanning ${dir.path}: $e');
+    }
+  }
+
+  /// Extract metadata from an audio file: embedded tags first
+  /// ([AudioMetadataParser]), filename/folder heuristics as fallback.
+  /// Synchronous on purpose: this runs inside worker-isolate batches
+  /// (see [_extractMetadataBatch]); the first scan must not block the UI.
+  static ScannedSong? _extractMetadataSync(File file) {
+    try {
+      final stat = file.statSync();
+      final fileName = p.basenameWithoutExtension(file.path);
+      final parentDir = p.basename(p.dirname(file.path));
+
+      // Filename fallback: "Artist - Title" (with an optional leading
+      // track number like "03 - Artist - Title" / "03. Title").
+      String title = fileName;
+      String artist = parentDir;
+      String album = parentDir;
+      int? filenameTrack;
+      var remainder = fileName;
+      final trackPrefix = RegExp(r'^\s*(\d{1,3})\s*[-._]\s+(.*)$')
+          .firstMatch(remainder);
+      if (trackPrefix != null) {
+        filenameTrack = int.tryParse(trackPrefix.group(1)!);
+        remainder = trackPrefix.group(2)!;
+        title = remainder;
+      }
+      if (remainder.contains(' - ')) {
+        final parts = remainder.split(' - ');
+        if (parts.length >= 2) {
+          artist = parts[0].trim();
+          title = parts.sublist(1).join(' - ').trim();
+        }
+      }
+
+      final info = _readEmbeddedMetadataSync(file, stat.size);
+      final duration = (info.duration != null && info.duration! > Duration.zero)
+          ? info.duration!
+          : _estimateDurationFromSize(file.path, stat.size);
+
+      return ScannedSong(
+        id: file.path, // Use path as unique ID
+        title: _nonEmpty(info.title) ?? title,
+        artist: _nonEmpty(info.artist) ?? artist,
+        album: _nonEmpty(info.album) ?? album,
+        duration: duration,
+        filePath: file.path,
+        fileSize: stat.size,
+        modifiedTime: stat.modified,
+        trackNo: info.trackNo ?? filenameTrack ?? 0,
+        year: info.year,
+        pictureBytes: info.pictureBytes,
+      );
+    } catch (e) {
+      dev.log('Error extracting metadata from ${file.path}: $e');
+      return null;
+    }
+  }
+
+  static String? _nonEmpty(String? value) {
+    final cleaned = value?.trim();
+    return (cleaned == null || cleaned.isEmpty) ? null : cleaned;
+  }
+
+  /// Reads embedded tags: the `audio_metadata_reader` package first
+  /// (battle-tested container parsers), then the built-in
+  /// [AudioMetadataParser] for anything it misses (raw AAC, Opus, …).
+  static AudioMetadataInfo? _readWithPackage(File file) {
+    try {
+      final m = amr.readMetadata(file, getImage: true);
+      // Keep the smallest suitable picture instead of the first one: files
+      // often embed several sizes, and retained/decoded bytes dominate
+      // list-scroll memory.
+      Uint8List? picture;
+      for (final candidate in m.pictures) {
+        final bytes = candidate.bytes;
+        if (bytes.isEmpty ||
+            bytes.length > AudioMetadataParser.maxPictureBytes) {
+          continue;
+        }
+        if (picture == null || bytes.length < picture.length) {
+          picture = bytes;
+        }
+      }
+      final year = m.year;
+      return AudioMetadataInfo(
+        title: m.title,
+        artist: m.artist ?? m.albumArtist,
+        album: m.album,
+        trackNo: m.trackNumber,
+        year: (year != null && year.year > 0) ? year.year : null,
+        duration: m.duration,
+        pictureBytes: picture,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static AudioMetadataInfo _mergeInfo(
+    AudioMetadataInfo primary,
+    AudioMetadataInfo fallback,
+  ) => AudioMetadataInfo(
+    title: primary.title ?? fallback.title,
+    artist: primary.artist ?? fallback.artist,
+    album: primary.album ?? fallback.album,
+    trackNo: primary.trackNo ?? fallback.trackNo,
+    year: primary.year ?? fallback.year,
+    duration: primary.duration ?? fallback.duration,
+    pictureBytes: primary.pictureBytes ?? fallback.pictureBytes,
+  );
+
+  static AudioMetadataInfo _readEmbeddedMetadataSync(File file, int fileSize) {
+    if (fileSize <= 0) return const AudioMetadataInfo();
+
+    final fromPackage = _readWithPackage(file);
+    // Only skip the built-in parser when the package produced a complete
+    // record; partial results (e.g. a WAV parser that misses the album
+    // tag) are merged with the fallback below.
+    final packageComplete =
+        fromPackage != null &&
+        fromPackage.title != null &&
+        fromPackage.artist != null &&
+        fromPackage.album != null &&
+        fromPackage.duration != null;
+    if (packageComplete) return fromPackage;
+
+    RandomAccessFile? raf;
+    try {
+      raf = file.openSync();
+      final ext = p.extension(file.path).toLowerCase();
+
+      final headLen = math.min(fileSize, 128 * 1024);
+      final head = raf.readSync(headLen);
+
+      final tailLen = math.min(fileSize, 128 * 1024);
+      raf.setPositionSync(fileSize - tailLen);
+      final tail = raf.readSync(tailLen);
+
+      Uint8List? id3Tag;
+      if (head.length >= 10 &&
+          head[0] == 0x49 &&
+          head[1] == 0x44 &&
+          head[2] == 0x33) {
+        final tagSize =
+            10 +
+            (((head[6] & 0x7f) << 21) |
+                ((head[7] & 0x7f) << 14) |
+                ((head[8] & 0x7f) << 7) |
+                (head[9] & 0x7f));
+        final readLen = math.min(fileSize, math.min(tagSize, 1024 * 1024));
+        raf.setPositionSync(0);
+        id3Tag = raf.readSync(readLen);
+      }
+
+      Uint8List? moov;
+      if (ext == '.m4a' || ext == '.mp4' || ext == '.alac') {
+        moov = _readMp4MoovSync(raf, fileSize);
+      }
+
+      final fallback = AudioMetadataParser.parse(
+        head: head,
+        tail: tail,
+        fileSize: fileSize,
+        extension: ext,
+        id3Tag: id3Tag,
+        mp4Moov: moov,
+      );
+      return fromPackage == null ? fallback : _mergeInfo(fromPackage, fallback);
+    } catch (e) {
+      dev.log('Error reading tags from ${file.path}: $e');
+      return fromPackage ?? const AudioMetadataInfo();
+    } finally {
+      try {
+        raf?.closeSync();
+      } catch (_) {
+        // Already closed by a failed read above; nothing to release.
+      }
+    }
+  }
+
+  /// Locates the top-level `moov` box by walking box headers (seeking past
+  /// media data), then reads it (capped) for tag/duration parsing.
+  static Uint8List? _readMp4MoovSync(RandomAccessFile raf, int fileSize) {
+    var offset = 0;
+    while (offset + 8 <= fileSize) {
+      raf.setPositionSync(offset);
+      final header = raf.readSync(16);
+      if (header.length < 8) return null;
+      var boxSize =
+          (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3];
+      final type = String.fromCharCodes(header.sublist(4, 8));
+      var headerLen = 8;
+      if (boxSize == 1) {
+        if (header.length < 16) return null;
+        var v = 0;
+        for (var i = 8; i < 16; i++) {
+          v = (v << 8) | header[i];
+        }
+        boxSize = v;
+        headerLen = 16;
+      } else if (boxSize == 0) {
+        boxSize = fileSize - offset;
+      }
+      if (boxSize < headerLen) return null;
+      if (type == 'moov') {
+        raf.setPositionSync(offset);
+        return raf.readSync(math.min(boxSize, 2 * 1024 * 1024));
+      }
+      offset += boxSize;
+    }
+    return null;
+  }
+
+  static Duration _estimateDurationFromSize(String path, int size) {
+    // Very rough estimation based on bitrate assumptions (fallback only,
+    // used when a file carries no usable duration header).
+    final ext = p.extension(path).toLowerCase();
+    int estimatedBitrate; // kbps
+    switch (ext) {
+      case '.mp3':
+        estimatedBitrate = 256;
+        break;
+      case '.flac':
+        estimatedBitrate = 800;
+        break;
+      case '.wav':
+      case '.aiff':
+      case '.aif':
+        estimatedBitrate = 1411;
+        break;
+      case '.ogg':
+        estimatedBitrate = 192;
+        break;
+      case '.m4a':
+      case '.aac':
+        estimatedBitrate = 256;
+        break;
+      case '.opus':
+        estimatedBitrate = 128;
+        break;
+      default:
+        estimatedBitrate = 256;
+    }
+    // duration (seconds) = size (bytes) * 8 / bitrate (bps)
+    final seconds = (size * 8 / (estimatedBitrate * 1000)).round();
+    return Duration(seconds: seconds.clamp(1, 7200)); // clamp between 1s and 2h
+  }
+
+  /// Pick a folder using the system file picker.
+  static Future<String?> pickMusicFolder() async {
+    try {
+      final result = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: 'Select Music Folder',
+      );
+      return result;
+    } catch (e) {
+      dev.log('Error picking folder: $e');
+      return null;
+    }
+  }
+
+  /// Pick a single image file for the player background corner
+  /// (spotlight). Returns null when cancelled or unavailable.
+  static Future<String?> pickBackgroundImage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+        dialogTitle: 'Choose background image',
+      );
+      return result?.files.single.path;
+    } catch (e) {
+      dev.log('Error picking background image: $e');
+      return null;
+    }
+  }
+
+  /// Whether [directoryPath] exists and is a readable directory.
+  /// Returns false on web and on any filesystem error.
+  static Future<bool> directoryExists(String directoryPath) async {
+    try {
+      return await Directory(directoryPath).exists();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Watches [folder] (recursively) for audio-file changes and emits the
+  /// changed paths. Errors are swallowed (a missing folder simply yields
+  /// no events) so callers can subscribe unconditionally.
+  static Stream<String> watchFolder(String folder) {
+    late StreamController<String> controller;
+    final subscriptions = <StreamSubscription<FileSystemEvent>>[];
+    controller = StreamController<String>(
+      onListen: () {
+        try {
+          final sub = Directory(folder)
+              .watch(recursive: true)
+              .listen(
+                (event) {
+                  if (isSupportedAudioPath(event.path) &&
+                      !controller.isClosed) {
+                    controller.add(event.path);
+                  }
+                },
+                onError: (_) {},
+                cancelOnError: false,
+              );
+          subscriptions.add(sub);
+        } catch (_) {
+          controller.close();
+        }
+      },
+      onCancel: () async {
+        for (final sub in subscriptions) {
+          await sub.cancel();
+        }
+        subscriptions.clear();
+      },
+    );
+    return controller.stream;
+  }
+
+  /// Request storage permission on Windows (not strictly needed but good practice).
+  static Future<bool> requestStoragePermission() async {
+    if (Platform.isWindows) return true;
+    final status = await Permission.storage.request();
+    return status.isGranted;
+  }
+
+  /// Scan multiple folders and merge results.
+  static Future<List<ScannedSong>> scanFolders(List<String> folders) async {
+    final allSongs = <ScannedSong>[];
+    for (final folder in folders) {
+      final songs = await scanDirectory(folder);
+      allSongs.addAll(songs);
+    }
+    // Deduplicate by file path
+    final seen = <String>{};
+    return allSongs.where((song) => seen.add(song.filePath)).toList();
+  }
+}
+
+/// Worker-isolate entry point for [LibraryScanner.scanDirectory]:
+/// extracts metadata for a batch of paths off the UI isolate (mirrors
+/// Dopamine's indexing worker thread). Top-level so `compute` can run it.
+List<ScannedSong> _extractMetadataBatch(List<String> paths) {
+  final songs = <ScannedSong>[];
+  for (final path in paths) {
+    final song = LibraryScanner._extractMetadataSync(File(path));
+    if (song != null) songs.add(song);
+  }
+  return songs;
+}
+
+/// Represents a song scanned from the file system.
+class ScannedSong {
+  const ScannedSong({
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.album,
+    required this.duration,
+    required this.filePath,
+    required this.fileSize,
+    required this.modifiedTime,
+    this.trackNo = 0,
+    this.year,
+    this.pictureBytes,
+  });
+
+  final String id;
+  final String title;
+  final String artist;
+  final String album;
+  final Duration duration;
+  final String filePath;
+  final int fileSize;
+  final DateTime modifiedTime;
+
+  /// Track number from embedded tags (or filename), 0 when unknown.
+  final int trackNo;
+
+  /// Release year from embedded tags, when present.
+  final int? year;
+
+  /// Embedded cover art bytes, when present.
+  final Uint8List? pictureBytes;
+
+  Song toSong(ArtSpec art) => Song(
+    id: id,
+    title: title,
+    artist: artist,
+    album: album,
+    duration: duration,
+    art: art,
+    trackNo: trackNo,
+    filePath: filePath,
+    addedAt: modifiedTime,
+    year: year,
+    pictureBytes: pictureBytes,
+  );
+}
