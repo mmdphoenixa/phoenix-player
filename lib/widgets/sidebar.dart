@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:silky_scroll/silky_scroll.dart';
 
 import '../state/lark_controller.dart';
@@ -28,162 +28,177 @@ class LarkSidebar extends StatelessWidget {
     return Container(
       width: width,
       decoration: BoxDecoration(
-        color: lark.isDark ? const Color(0xFF112019) : lark.bgMain,
+        // Deep accent shade in dark mode (follows the theme color);
+        // plain bgMain in light mode. See LarkPalette.chromeBg.
+        color: lark.chromeBg,
         border: Border(right: BorderSide(color: lark.hairline)),
       ),
       child: SafeArea(
-        // Min-height must be the sidebar's actual available height (the
-        // shell also has a title bar and mini player), not the full screen
-        // height â€” otherwise bottom items sit permanently below the fold.
+        // Two layout modes, switched on the available height:
+        //  * tall enough (>= 640 full / >= 430 rail): a fixed-height
+        //    Column whose Spacer pins
+        //    the bottom items — no scroll view and, importantly, no
+        //    IntrinsicHeight wrapper (intrinsic measurement of the whole
+        //    sidebar runs on EVERY layout, a major cost while the window
+        //    is being resized).
+        //  * short: a natural-height scrollable Column (no Spacer/flex,
+        //    which are illegal in unbounded scroll heights).
+        // 640px is above the sidebar's natural content height (~600 in
+        // full mode, less in rail), so the tall mode never overflows at
+        // the default text scale.
         child: LayoutBuilder(
-          builder: (context, constraints) => Scrollbar(
-            thickness: 4,
-            radius: const Radius.circular(8),
-            child: SilkySingleChildScrollView(
-              silkyScrollDuration: silkyScrollConfig.silkyScrollDuration,
-              animationCurve: silkyScrollConfig.animationCurve,
-              enableStretchEffect: false,
-              physics: const ClampingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: rail
-                        ? CrossAxisAlignment.center
-                        : CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 16),
-                      _Brand(rail: rail),
-                      const SizedBox(height: 20),
-                      if (!rail)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 26),
-                          child: Text(
-                            'BROWSE',
-                            style: context.texts.labelSmall?.copyWith(
-                              color: lark.contentWeak,
-                              letterSpacing: 1.8,
-                              fontSize: 9.5,
-                            ),
+          builder: (context, constraints) {
+            final available = constraints.maxHeight;
+            // Rail content is much shorter (~400px, no promo card/labels),
+            // so it can pin its bottom items at ordinary window heights.
+            final tall = available >= (rail ? 430 : 640);
+            final column = Column(
+              crossAxisAlignment: rail
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.stretch,
+              mainAxisSize: tall ? MainAxisSize.max : MainAxisSize.min,
+              children: [
+                const SizedBox(height: 16),
+                _Brand(rail: rail),
+                const SizedBox(height: 20),
+                if (!rail)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 26),
+                    child: Text(
+                      'BROWSE',
+                      style: context.texts.labelSmall?.copyWith(
+                        color: lark.contentWeak,
+                        letterSpacing: 1.8,
+                        fontSize: 9.5,
+                      ),
+                    ),
+                  ),
+                if (!rail)
+                  const SizedBox(height: 10)
+                else
+                  const SizedBox(height: 4),
+                _NavButton(
+                  icon: Icons.home_rounded,
+                  label: 'Home',
+                  index: 0,
+                  controller: controller,
+                  rail: rail,
+                ),
+                _NavButton(
+                  icon: Icons.library_music_rounded,
+                  label: 'Music',
+                  index: 1,
+                  controller: controller,
+                  rail: rail,
+                ),
+                _NavButton(
+                  icon: Icons.queue_music_rounded,
+                  label: 'Playlists',
+                  index: 2,
+                  controller: controller,
+                  rail: rail,
+                ),
+                if (!rail)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(26, 22, 26, 10),
+                    child: Text(
+                      'TOOLS',
+                      style: context.texts.labelSmall?.copyWith(
+                        color: lark.contentWeak,
+                        letterSpacing: 1.8,
+                        fontSize: 9.5,
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(height: 14),
+                _ActionButton(
+                  icon: Icons.graphic_eq_rounded,
+                  label: 'Equalizer',
+                  rail: rail,
+                  onTap: onEqualizer,
+                ),
+                _ActionButton(
+                  icon: Icons.bedtime_rounded,
+                  label: 'Sleep timer',
+                  rail: rail,
+                  onTap: onSleepTimer,
+                  trailing: controller.sleepActive
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
                           ),
-                        ),
-                      if (!rail)
-                        const SizedBox(height: 10)
-                      else
-                        const SizedBox(height: 4),
-                      _NavButton(
-                        icon: Icons.home_rounded,
-                        label: 'Home',
-                        index: 0,
-                        controller: controller,
-                        rail: rail,
-                      ),
-                      _NavButton(
-                        icon: Icons.library_music_rounded,
-                        label: 'Music',
-                        index: 1,
-                        controller: controller,
-                        rail: rail,
-                      ),
-                      _NavButton(
-                        icon: Icons.queue_music_rounded,
-                        label: 'Playlists',
-                        index: 2,
-                        controller: controller,
-                        rail: rail,
-                      ),
-                      if (!rail)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(26, 22, 26, 10),
-                          child: Text(
-                            'TOOLS',
-                            style: context.texts.labelSmall?.copyWith(
-                              color: lark.contentWeak,
-                              letterSpacing: 1.8,
-                              fontSize: 9.5,
-                            ),
+                          decoration: BoxDecoration(
+                            color: lark.brandContent.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                        )
-                      else
-                        const SizedBox(height: 14),
-                      _ActionButton(
-                        icon: Icons.graphic_eq_rounded,
-                        label: 'Equalizer',
-                        rail: rail,
-                        onTap: onEqualizer,
-                      ),
-                      _ActionButton(
-                        icon: Icons.bedtime_rounded,
-                        label: 'Sleep timer',
-                        rail: rail,
-                        onTap: onSleepTimer,
-                        trailing: controller.sleepActive
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: lark.brandContent.withValues(
-                                    alpha: 0.16,
-                                  ),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  controller.sleepLabel ?? 'On',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: lark.brandContent,
-                                  ),
-                                ),
-                              )
-                            : null,
-                      ),
-                      const Spacer(),
-                      if (controller.sleepActive && rail)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Tooltip(
-                            message: 'Sleep timer آ· ${controller.sleepLabel}',
-                            child: LarkIconButton(
-                              icon: Icons.bedtime_rounded,
-                              active: true,
-                              onTap: onSleepTimer,
-                            ),
-                          ),
-                        ),
-                      if (!rail) _CustomBackgroundCard(controller: controller),
-                      if (!rail) const SizedBox(height: 10),
-                      _ActionButton(
-                        icon: Icons.settings_rounded,
-                        label: 'Settings',
-                        rail: rail,
-                        onTap: () => controller.goTo(3),
-                        selected: controller.navIndex == 3,
-                      ),
-                      const SizedBox(height: 10),
-                      if (!rail)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
                           child: Text(
-                            'Phoenix Player · 1.0.0',
-                            textAlign: TextAlign.center,
+                            controller.sleepLabel ?? 'On',
                             style: TextStyle(
                               fontSize: 9.5,
-                              letterSpacing: 0.2,
-                              color: lark.contentWeak.withValues(alpha: 0.65),
+                              fontWeight: FontWeight.w600,
+                              color: lark.brandContent,
                             ),
                           ),
                         )
-                      else
-                        const SizedBox(height: 12),
-                    ],
-                  ),
+                      : null,
                 ),
+                if (tall) const Spacer(),
+                if (controller.sleepActive && rail)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Tooltip(
+                      message: 'Sleep timer آ· ${controller.sleepLabel}',
+                      child: LarkIconButton(
+                        icon: Icons.bedtime_rounded,
+                        active: true,
+                        onTap: onSleepTimer,
+                      ),
+                    ),
+                  ),
+                if (!rail) _CustomBackgroundCard(controller: controller),
+                if (!rail) const SizedBox(height: 10),
+                _ActionButton(
+                  icon: Icons.settings_rounded,
+                  label: 'Settings',
+                  rail: rail,
+                  onTap: () => controller.goTo(3),
+                  selected: controller.navIndex == 3,
+                ),
+                const SizedBox(height: 10),
+                if (!rail)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Text(
+                      'Phoenix Player · 1.1.0',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        letterSpacing: 0.2,
+                        color: lark.contentWeak.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12),
+              ],
+            );
+            if (tall) {
+              return SizedBox(height: available, child: column);
+            }
+            return Scrollbar(
+              thickness: 4,
+              radius: const Radius.circular(8),
+              child: SilkySingleChildScrollView(
+                silkyScrollDuration: silkyScrollConfig.silkyScrollDuration,
+                animationCurve: silkyScrollConfig.animationCurve,
+                enableStretchEffect: false,
+                physics: const ClampingScrollPhysics(),
+                child: column,
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

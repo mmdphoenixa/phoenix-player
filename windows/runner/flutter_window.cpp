@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <dwmapi.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -12,6 +14,15 @@ FlutterWindow::~FlutterWindow() {}
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
+  }
+
+  // Square corners: the client area is extended over the whole window
+  // (see MessageHandler), so Win11 DWM rounding would clip the Flutter
+  // surface corners. 33 = DWMWA_WINDOW_CORNER_PREFERENCE,
+  // 1 = DWMWCP_DONOTROUND. No-op on Windows < 11.
+  {
+    const DWORD preference = 1;
+    DwmSetWindowAttribute(GetHandle(), 33, &preference, sizeof(preference));
   }
 
   RECT frame = GetClientArea();
@@ -51,6 +62,22 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Frameless client extension, handled here BEFORE plugin delegates.
+  // window_manager's hidden-titlebar mode shrinks the client area by 8px
+  // on the left/right/bottom (its resize hit area), which leaves a
+  // visible window-background strip around the Flutter surface — a
+  // "frame" along the edges, most noticeable in the corners against the
+  // deep-accent title bar/sidebar. Instead, extend the client area over
+  // the whole window rect. Edge resizing is provided by invisible Dart
+  // handles along the window edges (window_manager.startResizing),
+  // since the Flutter child view covers the borders and native
+  // WM_NCHITTEST resizing is unreachable there. Maximized windows keep
+  // the plugin's handling (there the client area must track the
+  // monitor work area).
+  if (message == WM_NCCALCSIZE && wparam && !IsZoomed(hwnd)) {
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

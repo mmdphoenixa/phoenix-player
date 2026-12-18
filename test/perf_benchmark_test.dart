@@ -31,6 +31,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:phoenix_player/data/library.dart';
+import 'package:phoenix_player/main.dart';
 import 'package:phoenix_player/screens/home_screen.dart';
 import 'package:phoenix_player/screens/music_screen.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
@@ -46,7 +47,10 @@ String _ms(Duration d) => '${(d.inMicroseconds / 1000).toStringAsFixed(2)} ms';
 
 Duration _avg(List<Duration> ds) => ds.isEmpty
     ? Duration.zero
-    : Duration(microseconds: ds.fold<int>(0, (s, d) => s + d.inMicroseconds) ~/ ds.length);
+    : Duration(
+        microseconds:
+            ds.fold<int>(0, (s, d) => s + d.inMicroseconds) ~/ ds.length,
+      );
 
 Duration _max(List<Duration> ds) => ds.isEmpty
     ? Duration.zero
@@ -84,9 +88,22 @@ class FakeScanner {
 /// varied durations and modified dates, all under [folder].
 List<ScannedSong> buildScannedSongs(String folder, int count) {
   const words = [
-    'Midnight', 'Golden', 'Velvet', 'Slow', 'Neon', 'Paper', 'Tidal',
-    'Echo', 'Sunday', 'Afterhours', 'Crimson', 'Quiet', 'Electric',
-    'Scarlet', 'Hollow', 'Amber',
+    'Midnight',
+    'Golden',
+    'Velvet',
+    'Slow',
+    'Neon',
+    'Paper',
+    'Tidal',
+    'Echo',
+    'Sunday',
+    'Afterhours',
+    'Crimson',
+    'Quiet',
+    'Electric',
+    'Scarlet',
+    'Hollow',
+    'Amber',
   ];
   String pathFor(int i) =>
       p.join(folder, 'song_${i.toString().padLeft(5, '0')}.mp3');
@@ -103,9 +120,11 @@ List<ScannedSong> buildScannedSongs(String folder, int count) {
         duration: Duration(seconds: 95 + (i * 13) % 260),
         filePath: pathFor(i),
         fileSize: 3000000 + i * 1024,
-        modifiedTime: DateTime(2024, 1, 1).add(
-          Duration(days: (i * 3) % 700, hours: i % 23, minutes: i % 59),
-        ),
+        modifiedTime: DateTime(
+          2024,
+          1,
+          1,
+        ).add(Duration(days: (i * 3) % 700, hours: i % 23, minutes: i % 59)),
       ),
   ];
 }
@@ -238,9 +257,11 @@ Future<void> _benchSingleArtwork(WidgetTester tester, ThemeData theme) async {
     sw.stop();
     times.add(sw.elapsed);
   }
-  print('[PERF] single fresh Artwork at 46px (512px recording) '
-      'avg=${_ms(_avg(times))} max=${_ms(_max(times))} '
-      'samples=[${times.map(_ms).join(', ')}]');
+  print(
+    '[PERF] single fresh Artwork at 46px (512px recording) '
+    'avg=${_ms(_avg(times))} max=${_ms(_max(times))} '
+    'samples=[${times.map(_ms).join(', ')}]',
+  );
 }
 
 void _setDesktopSize(WidgetTester tester) {
@@ -267,8 +288,7 @@ Future<void> _warmUpJit() async {
     controller.mostPlayedPlaylist;
     controller.smartPlaylists;
     // ignore: avoid_single_cascade_in_expression_statements
-    List.of(controller.allSongs)
-      ..sort((a, b) => a.title.compareTo(b.title));
+    List.of(controller.allSongs)..sort((a, b) => a.title.compareTo(b.title));
     controller.allSongs.fold(Duration.zero, (sum, s) => sum + s.duration);
   } catch (_) {
     // Warmup is best-effort; timings are still reported either way.
@@ -312,36 +332,62 @@ void main() {
       // Each getter below is COLD on first access (scan invalidated caches),
       // except allSongs which the queue sync already warmed.
       late int n;
-      print('[PERF] raw cold allAlbums (grouping): '
-          '${_ms(_timedSync(() => n = controller!.allAlbums.length))} (count=$n)');
-      print('[PERF] raw cold allArtists (grouping): '
-          '${_ms(_timedSync(() => n = controller!.allArtists.length))} (count=$n)');
-      print('[PERF] raw cold recentlyAdded (sort copy by date, take 6): '
-          '${_ms(_timedSync(() => n = controller!.recentlyAdded.length))} (count=$n)');
-      print('[PERF] raw cold localSongsInFolder (filter): '
-          '${_ms(_timedSync(() => n = controller!.localSongsInFolder(dir!.path).length))} (count=$n)');
-      print('[PERF] raw cold mostPlayedPlaylist (sort copy by plays): '
-          '${_ms(_timedSync(() => n = controller!.mostPlayedPlaylist.songs.length))} (count=$n)');
-      print('[PERF] raw cold smartPlaylists (recent+most+favorites): '
-          '${_ms(_timedSync(() => n = controller!.smartPlaylists.length))} (count=$n)');
+      print(
+        '[PERF] raw cold allAlbums (grouping): '
+        '${_ms(_timedSync(() => n = controller!.allAlbums.length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw cold allArtists (grouping): '
+        '${_ms(_timedSync(() => n = controller!.allArtists.length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw cold recentlyAdded (sort copy by date, take 6): '
+        '${_ms(_timedSync(() => n = controller!.recentlyAdded.length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw cold localSongsInFolder (filter): '
+        '${_ms(_timedSync(() => n = controller!.localSongsInFolder(dir!.path).length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw cold mostPlayedPlaylist (sort copy by plays): '
+        '${_ms(_timedSync(() => n = controller!.mostPlayedPlaylist.songs.length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw cold smartPlaylists (recent+most+favorites): '
+        '${_ms(_timedSync(() => n = controller!.smartPlaylists.length))} (count=$n)',
+      );
 
       // The sorts MusicScreen performs on a cold _sortedSongs.
-      print('[PERF] raw sort copy by title (MusicScreen default): '
-          '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => a.title.compareTo(b.title))).length))} (count=$n)');
-      print('[PERF] raw sort copy by artist: '
-          '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => a.artist.compareTo(b.artist))).length))} (count=$n)');
-      print('[PERF] raw sort copy by album: '
-          '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => a.album.compareTo(b.album))).length))} (count=$n)');
-      print('[PERF] raw sort copy by duration: '
-          '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => a.duration.compareTo(b.duration))).length))} (count=$n)');
-      print('[PERF] raw sort copy by date added: '
-          '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => (b.addedAt ?? DateTime(0)).compareTo(a.addedAt ?? DateTime(0)))).length))} (count=$n)');
+      print(
+        '[PERF] raw sort copy by title (MusicScreen default): '
+        '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => a.title.compareTo(b.title))).length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw sort copy by artist: '
+        '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => a.artist.compareTo(b.artist))).length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw sort copy by album: '
+        '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => a.album.compareTo(b.album))).length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw sort copy by duration: '
+        '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => a.duration.compareTo(b.duration))).length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw sort copy by date added: '
+        '${_ms(_timedSync(() => n = (List.of(controller!.allSongs)..sort((a, b) => (b.addedAt ?? DateTime(0)).compareTo(a.addedAt ?? DateTime(0)))).length))} (count=$n)',
+      );
 
       // Warm re-access should be ~free if caching works.
-      print('[PERF] raw WARM allAlbums re-access: '
-          '${_ms(_timedSync(() => n = controller!.allAlbums.length))} (count=$n)');
-      print('[PERF] raw WARM allArtists re-access: '
-          '${_ms(_timedSync(() => n = controller!.allArtists.length))} (count=$n)');
+      print(
+        '[PERF] raw WARM allAlbums re-access: '
+        '${_ms(_timedSync(() => n = controller!.allAlbums.length))} (count=$n)',
+      );
+      print(
+        '[PERF] raw WARM allArtists re-access: '
+        '${_ms(_timedSync(() => n = controller!.allArtists.length))} (count=$n)',
+      );
 
       // The header row in _SongsTab folds all durations on every build of
       // that row; time 200 iterations and divide.
@@ -354,9 +400,11 @@ void main() {
         );
       }
       swFold.stop();
-      print('[PERF] raw fold(all durations) per iteration: '
-          '${_ms(Duration(microseconds: swFold.elapsed.inMicroseconds ~/ 200))} '
-          '(sink=$foldSink)');
+      print(
+        '[PERF] raw fold(all durations) per iteration: '
+        '${_ms(Duration(microseconds: swFold.elapsed.inMicroseconds ~/ 200))} '
+        '(sink=$foldSink)',
+      );
 
       // Whole "one MusicScreen build's data prep" cold estimate: grouping
       // already measured above; here just the title sort + fold.
@@ -414,8 +462,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump();
       swFirst.stop();
-      print('[PERF] MusicScreen COLD first frame '
-          '(pumpWidget + 3 pumps): ${_ms(swFirst.elapsed)}');
+      print(
+        '[PERF] MusicScreen COLD first frame '
+        '(pumpWidget + 3 pumps): ${_ms(swFirst.elapsed)}',
+      );
       expect(find.byType(CustomScrollView), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -432,8 +482,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump();
       swWarm.stop();
-      print('[PERF] MusicScreen WARM re-pump (caches warm): '
-          '${_ms(swWarm.elapsed)}');
+      print(
+        '[PERF] MusicScreen WARM re-pump (caches warm): '
+        '${_ms(swWarm.elapsed)}',
+      );
       expect(tester.takeException(), isNull);
 
       // Albums tab: first build of the lazy album grid (visible cards +
@@ -444,8 +496,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump();
       swAlbums.stop();
-      print('[PERF] MusicScreen Albums tab switch + pumps '
-          '(cold grid/artwork): ${_ms(swAlbums.elapsed)}');
+      print(
+        '[PERF] MusicScreen Albums tab switch + pumps '
+        '(cold grid/artwork): ${_ms(swAlbums.elapsed)}',
+      );
       expect(tester.takeException(), isNull);
 
       // Artists tab: same idea (header is still at the top; no scroll yet
@@ -456,8 +510,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump();
       swArtists.stop();
-      print('[PERF] MusicScreen Artists tab switch + pumps '
-          '(cold grid/artwork): ${_ms(swArtists.elapsed)}');
+      print(
+        '[PERF] MusicScreen Artists tab switch + pumps '
+        '(cold grid/artwork): ${_ms(swArtists.elapsed)}',
+      );
       expect(tester.takeException(), isNull);
 
       // Back to Songs (still untimed setup for the scroll bench).
@@ -474,23 +530,24 @@ void main() {
       final dragTimes = <Duration>[];
       for (var i = 0; i < dragCount; i++) {
         final sw = Stopwatch()..start();
-        await tester.drag(
-          find.byType(CustomScrollView),
-          const Offset(0, -600),
-        );
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 16));
         await tester.pump();
         sw.stop();
         dragTimes.add(sw.elapsed);
-        print('[PERF] MusicScreen songs drag ${i + 1}/$dragCount '
-            '(tester.drag -600px, incl. its internal frames, + 3 pumps): '
-            '${_ms(sw.elapsed)}');
+        print(
+          '[PERF] MusicScreen songs drag ${i + 1}/$dragCount '
+          '(tester.drag -600px, incl. its internal frames, + 3 pumps): '
+          '${_ms(sw.elapsed)}',
+        );
       }
-      print('[PERF] MusicScreen songs drag avg=${_ms(_avg(dragTimes))} '
-          'min=${_ms(_min(dragTimes))} max=${_ms(_max(dragTimes))} '
-          'total=${_ms(Duration(microseconds: dragTimes.fold<int>(0, (s, d) => s + d.inMicroseconds)))} '
-          'over $dragCount drags');
+      print(
+        '[PERF] MusicScreen songs drag avg=${_ms(_avg(dragTimes))} '
+        'min=${_ms(_min(dragTimes))} max=${_ms(_max(dragTimes))} '
+        'total=${_ms(Duration(microseconds: dragTimes.fold<int>(0, (s, d) => s + d.inMicroseconds)))} '
+        'over $dragCount drags',
+      );
       expect(tester.takeException(), isNull);
     } finally {
       await _cleanup(tester, controller, setup.dir);
@@ -533,8 +590,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump();
       swFirst.stop();
-      print('[PERF] HomeScreen COLD first frame '
-          '(pumpWidget + 3 pumps): ${_ms(swFirst.elapsed)}');
+      print(
+        '[PERF] HomeScreen COLD first frame '
+        '(pumpWidget + 3 pumps): ${_ms(swFirst.elapsed)}',
+      );
       expect(find.byType(SingleChildScrollView), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -544,8 +603,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump();
       swWarm.stop();
-      print('[PERF] HomeScreen WARM re-pump (caches warm): '
-          '${_ms(swWarm.elapsed)}');
+      print(
+        '[PERF] HomeScreen WARM re-pump (caches warm): '
+        '${_ms(swWarm.elapsed)}',
+      );
       expect(tester.takeException(), isNull);
 
       // Home content is a finite column (~2 viewports tall); drag until
@@ -564,12 +625,118 @@ void main() {
         await tester.pump();
         sw.stop();
         dragTimes.add(sw.elapsed);
-        print('[PERF] HomeScreen drag ${i + 1}/$dragCount '
-            '(-400px + 3 pumps): ${_ms(sw.elapsed)}');
+        print(
+          '[PERF] HomeScreen drag ${i + 1}/$dragCount '
+          '(-400px + 3 pumps): ${_ms(sw.elapsed)}',
+        );
       }
-      print('[PERF] HomeScreen drag avg=${_ms(_avg(dragTimes))} '
-          'min=${_ms(_min(dragTimes))} max=${_ms(_max(dragTimes))} '
-          'over $dragCount drags');
+      print(
+        '[PERF] HomeScreen drag avg=${_ms(_avg(dragTimes))} '
+        'min=${_ms(_min(dragTimes))} max=${_ms(_max(dragTimes))} '
+        'over $dragCount drags',
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      await _cleanup(tester, controller, setup.dir);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Window resize: repeated view-size changes against the full LarkShell
+  // (sidebar + title bar + IndexedStack screens + mini player). Each step
+  // = size change + pump + pump(16ms); wall time ≈ the Dart-side frame
+  // cost the resizing user feels (GPU surface resize is not modeled).
+  // -------------------------------------------------------------------------
+  testWidgets('PERF LarkShell resize frames', (tester) async {
+    _setDesktopSize(tester);
+    final setup = await _setUp(tester);
+    final controller = setup.controller;
+    expect(controller.allSongs.length, kSongCount);
+    final theme = _theme();
+
+    // Untimed warmups: JIT-warm shell widget paths on a throwaway tiny
+    // controller, then mount the real shell once and settle.
+    await tester.pumpWidget(
+      MaterialApp(theme: theme, home: const SizedBox.shrink()),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('lark_perf_shellwarm_');
+      final tiny = LarkController(
+        scanFn: (_) async => buildScannedSongs(dir.path, 24),
+      );
+      await tiny.addMusicFolder(dir.path);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: LarkShell(controller: tiny),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      try {
+        await tiny.removeMusicFolder(dir.path);
+      } catch (_) {}
+      tiny.dispose();
+      try {
+        await dir.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: LarkShell(controller: controller),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      const sizes = [
+        Size(1200, 800),
+        Size(1500, 950),
+        Size(1100, 720),
+        Size(1600, 1000),
+        Size(1280, 720),
+        Size(1450, 900),
+        Size(1150, 760),
+        Size(1550, 980),
+      ];
+      // Home page (navIndex 0) resize frames.
+      final homeTimes = <Duration>[];
+      for (final size in sizes) {
+        final sw = Stopwatch()..start();
+        tester.view.physicalSize = size;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        sw.stop();
+        homeTimes.add(sw.elapsed);
+      }
+      print(
+        '[PERF] LarkShell resize (Home) avg=${_ms(_avg(homeTimes))} '
+        'max=${_ms(_max(homeTimes))} samples=[${homeTimes.map(_ms).join(', ')}]',
+      );
+
+      // Music page resize frames (4000-row lazy list).
+      controller.goTo(1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final musicTimes = <Duration>[];
+      for (final size in sizes) {
+        final sw = Stopwatch()..start();
+        tester.view.physicalSize = size;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        sw.stop();
+        musicTimes.add(sw.elapsed);
+      }
+      print(
+        '[PERF] LarkShell resize (Music) avg=${_ms(_avg(musicTimes))} '
+        'max=${_ms(_max(musicTimes))} samples=[${musicTimes.map(_ms).join(', ')}]',
+      );
       expect(tester.takeException(), isNull);
     } finally {
       await _cleanup(tester, controller, setup.dir);

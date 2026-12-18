@@ -841,7 +841,7 @@ class _PlaylistDetail extends StatelessWidget {
                             PopupMenuButton<String>(
                               tooltip: 'Playlist options',
                               color: lark.isDark
-                                  ? const Color(0xFF1D3B2C)
+                                  ? lark.bgOverlayTop
                                   : lark.bgOverlay,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),

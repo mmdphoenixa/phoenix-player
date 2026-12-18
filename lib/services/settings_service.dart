@@ -46,6 +46,8 @@ class SettingsService extends ChangeNotifier {
   static const _kPlayerBackgroundMode = 'player_background_mode';
   static const _kBackgroundGradientPreset = 'background_gradient_preset';
   static const _kUserPlaylistsJson = 'user_playlists_json';
+  static const _kLikedSongIds = 'liked_song_ids';
+  static const _kRecentlyPlayedIds = 'recently_played_ids';
   static const _kSearchHistory = 'search_history';
 
   SharedPreferences? _prefs;
@@ -77,6 +79,8 @@ class SettingsService extends ChangeNotifier {
   PlayerBackgroundMode _playerBackgroundMode = PlayerBackgroundMode.standard;
   int _backgroundGradientPreset = 0;
   String? _userPlaylistsJson;
+  List<String> _likedSongIds = [];
+  List<String> _recentlyPlayedIds = [];
   List<String> _searchHistory = [];
 
   // Getters
@@ -109,6 +113,12 @@ class SettingsService extends ChangeNotifier {
   /// `[{"id","title","description","songIds":[...]}]` (song ids are
   /// scanned file paths). Null when none were ever saved.
   String? get userPlaylistsJson => _userPlaylistsJson;
+
+  /// Persisted favourite song ids (scanned file paths), in like order.
+  List<String> get likedSongIds => List.unmodifiable(_likedSongIds);
+
+  /// Persisted recently-played song ids, newest first (max 20).
+  List<String> get recentlyPlayedIds => List.unmodifiable(_recentlyPlayedIds);
   List<String> get searchHistory => List.unmodifiable(_searchHistory);
 
   bool get initialized => _initialized;
@@ -161,6 +171,8 @@ class SettingsService extends ChangeNotifier {
         .values[bgModeIndex.clamp(0, PlayerBackgroundMode.values.length - 1)];
     _backgroundGradientPreset = _prefs?.getInt(_kBackgroundGradientPreset) ?? 0;
     _userPlaylistsJson = _prefs?.getString(_kUserPlaylistsJson);
+    _likedSongIds = _prefs?.getStringList(_kLikedSongIds) ?? [];
+    _recentlyPlayedIds = _prefs?.getStringList(_kRecentlyPlayedIds) ?? [];
     _searchHistory = _prefs?.getStringList(_kSearchHistory) ?? [];
 
     _initialized = true;
@@ -433,6 +445,20 @@ class SettingsService extends ChangeNotifier {
     }
   }
 
+  /// Persists the favourite song ids (see [likedSongIds]).
+  Future<void> setLikedSongIds(List<String> value) async {
+    _likedSongIds = List.of(value);
+    await _prefs?.setStringList(_kLikedSongIds, _likedSongIds);
+    notifyListeners();
+  }
+
+  /// Persists the recently-played song ids (see [recentlyPlayedIds]).
+  Future<void> setRecentlyPlayedIds(List<String> value) async {
+    _recentlyPlayedIds = List.of(value);
+    await _prefs?.setStringList(_kRecentlyPlayedIds, _recentlyPlayedIds);
+    notifyListeners();
+  }
+
   Future<void> setSearchHistory(List<String> value) async {
     _searchHistory = List.of(value);
     await _prefs?.setStringList(_kSearchHistory, _searchHistory);
@@ -467,6 +493,8 @@ class SettingsService extends ChangeNotifier {
     _playerBackgroundMode = PlayerBackgroundMode.standard;
     _backgroundGradientPreset = 0;
     _userPlaylistsJson = null;
+    _likedSongIds = [];
+    _recentlyPlayedIds = [];
     _searchHistory = [];
     notifyListeners();
   }

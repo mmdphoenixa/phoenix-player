@@ -409,7 +409,7 @@ class _MusicScreenState extends State<MusicScreen> {
     final selected = await showMenu<int>(
       context: context,
       position: RelativeRect.fromLTRB(1000, 220, 36, 0),
-      color: lark.isDark ? const Color(0xFF1D3B2C) : lark.bgOverlay,
+      color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       items: [
         for (var i = 0; i < _sorts.length; i++)
@@ -519,7 +519,7 @@ class _SortButton extends StatelessWidget {
       tooltip: 'Sort by',
       position: PopupMenuPosition.under,
       onSelected: onSelected,
-      color: lark.isDark ? const Color(0xFF1D3B2C) : lark.bgOverlay,
+      color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       itemBuilder: (context) => [
         for (var i = 0; i < options.length; i++)

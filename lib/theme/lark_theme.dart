@@ -85,6 +85,12 @@ class LarkPalette {
   final Color contentWeak;
   final bool isDark;
 
+  /// Sidebar + custom title bar ("chrome") background. In dark mode this
+  /// is the deep accent shade (e.g. deep blue for the blue accent), so the
+  /// menu and top bar follow the chosen theme color; in light mode it
+  /// stays the plain main background.
+  Color get chromeBg => isDark ? bgOverlayTop : bgMain;
+
   /// Slightly lifted surface used for hovered rows and raised cards.
   Color get surfaceRaised => Color.alphaBlend(
     contentMain.withValues(alpha: isDark ? 0.045 : 0.55),
@@ -258,6 +264,7 @@ class LarkColors extends ThemeExtension<LarkColors> {
   Color get contentSoft => palette.contentSoft;
   Color get contentWeak => palette.contentWeak;
   Color get hairline => palette.hairline;
+  Color get chromeBg => palette.chromeBg;
   Color get surfaceRaised => palette.surfaceRaised;
   bool get isDark => palette.isDark;
 
@@ -497,9 +504,7 @@ ThemeData buildLarkTheme(LarkPalette palette, LarkAccent accent) {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: palette.isDark
-          ? const Color(0xFF233F31)
-          : palette.bgOverlayTop,
+      backgroundColor: palette.bgOverlayTop,
       contentTextStyle: TextStyle(
         fontFamily: kUiFont,
         fontSize: 13.5,
@@ -514,9 +519,7 @@ ThemeData buildLarkTheme(LarkPalette palette, LarkAccent accent) {
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 550),
       decoration: BoxDecoration(
-        color: palette.isDark
-            ? const Color(0xFF1F3B2C)
-            : const Color(0xFF0C2A1A),
+        color: palette.isDark ? palette.bgOverlayTop : const Color(0xFF0C2A1A),
         borderRadius: BorderRadius.circular(8),
       ),
       textStyle: const TextStyle(
@@ -533,7 +536,7 @@ ThemeData buildLarkTheme(LarkPalette palette, LarkAccent accent) {
       selectionHandleColor: palette.brandContent,
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: palette.isDark ? const Color(0xFF1D3B2C) : palette.bgOverlay,
+      color: palette.isDark ? palette.bgOverlayTop : palette.bgOverlay,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
       shape: RoundedRectangleBorder(

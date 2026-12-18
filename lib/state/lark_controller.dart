@@ -30,7 +30,10 @@ class LarkController extends ChangeNotifier {
   LarkController({
     LibraryScanFn? scanFn,
     LibraryWatchFn? watchFn,
-    this.libraryWatchDebounce = const Duration(milliseconds: 700),
+    // 1.5s debounce: bursts of filesystem events (downloads, OneDrive,
+    // antivirus touching files) would otherwise trigger repeated full
+    // rescans + shell rebuilds while the user is interacting.
+    this.libraryWatchDebounce = const Duration(milliseconds: 1500),
   }) : _scanFn = scanFn ?? LibraryScanner.scanFolders,
        _watchFn = watchFn ?? LibraryScanner.watchFolder {
     // The periodic tick timer starts lazily (see _syncTickTimer) only while
@@ -40,6 +43,8 @@ class LarkController extends ChangeNotifier {
     // Restore equalizer state from settings so it survives restarts.
     _restoreEqFromSettings();
     _restoreSearchHistory();
+    _restoreLiked();
+    _restoreRecentlyPlayed();
     _restoreUserPlaylists();
   }
 
@@ -67,6 +72,41 @@ class LarkController extends ChangeNotifier {
     searchHistory
       ..clear()
       ..addAll(SettingsService.instance.searchHistory);
+  }
+
+  /// Whether favourites were actually restored from settings. Guards
+  /// [_persistLiked] against wiping the stored list with an empty
+  /// in-memory set when this controller was created before settings
+  /// finished initializing (possible in tests/hosts that pump the
+  /// widget tree without awaiting SettingsService.init first).
+  bool _likedLoaded = false;
+
+  void _restoreLiked() {
+    if (!SettingsService.instance.initialized) return;
+    _likedLoaded = true;
+    _liked
+      ..clear()
+      ..addAll(SettingsService.instance.likedSongIds);
+  }
+
+  void _persistLiked() {
+    if (!_likedLoaded && _liked.isEmpty) return;
+    _likedLoaded = true;
+    SettingsService.instance.setLikedSongIds(_liked.toList());
+  }
+
+  void _restoreRecentlyPlayed() {
+    if (!SettingsService.instance.initialized) return;
+    _recentlyPlayedLoaded = true;
+    _recentlyPlayedIds = SettingsService.instance.recentlyPlayedIds
+        .take(maxRecentPlayed)
+        .toList();
+  }
+
+  void _persistRecentlyPlayed() {
+    if (!_recentlyPlayedLoaded && _recentlyPlayedIds.isEmpty) return;
+    _recentlyPlayedLoaded = true;
+    SettingsService.instance.setRecentlyPlayedIds(_recentlyPlayedIds);
   }
 
   /// How long to wait after the last filesystem event before rescanning.
@@ -228,7 +268,13 @@ class LarkController extends ChangeNotifier {
     notifyListeners();
   }
 
-  final List<Song> _recentlyPlayed = [];
+  /// Recently-played memory: song ids, newest first, capped at
+  /// [maxRecentPlayed]. Persisted across restarts (ids are file paths);
+  /// [recentlyPlayed] resolves them against the current library.
+  static const int maxRecentPlayed = 20;
+  List<String> _recentlyPlayedIds = [];
+  bool _recentlyPlayedLoaded = false;
+  List<Song>? _recentlyPlayedResolvedCache;
   final Set<String> _liked = {};
   final Random _random = Random();
 
@@ -371,7 +417,19 @@ class LarkController extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Song> get recentlyPlayed => UnmodifiableListView(_recentlyPlayed);
+  /// The last [maxRecentPlayed] played songs, newest first, resolved
+  /// against the current library (ids whose files vanished are skipped).
+  List<Song> get recentlyPlayed {
+    final cached = _recentlyPlayedResolvedCache;
+    if (cached != null) return UnmodifiableListView(cached);
+    final byId = {for (final song in allSongs) song.id: song};
+    final resolved = [
+      for (final id in _recentlyPlayedIds)
+        if (byId[id] != null) byId[id]!,
+    ];
+    return UnmodifiableListView(_recentlyPlayedResolvedCache = resolved);
+  }
+
   Set<String> get likedIds => UnmodifiableSetView(_liked);
 
   bool isCurrent(Song song) => current?.id == song.id;
@@ -634,6 +692,9 @@ class LarkController extends ChangeNotifier {
 
   void toggleLike(Song song) {
     if (!_liked.remove(song.id)) _liked.add(song.id);
+    // Favourites must survive restarts (previously _liked was in-memory
+    // only, so every like silently vanished on the next launch).
+    _persistLiked();
     _favoritesCache = null;
     _favoritesPlaylistCache = null;
     _smartPlaylistsCache = null;
@@ -671,9 +732,13 @@ class LarkController extends ChangeNotifier {
 
   void _remember(Song song) {
     _playCounts[song.id] = (_playCounts[song.id] ?? 0) + 1;
-    _recentlyPlayed.removeWhere((item) => item.id == song.id);
-    _recentlyPlayed.insert(0, song);
-    if (_recentlyPlayed.length > 10) _recentlyPlayed.removeLast();
+    _recentlyPlayedIds.remove(song.id);
+    _recentlyPlayedIds.insert(0, song.id);
+    if (_recentlyPlayedIds.length > maxRecentPlayed) {
+      _recentlyPlayedIds.removeLast();
+    }
+    _persistRecentlyPlayed();
+    _recentlyPlayedResolvedCache = null;
     _recentlyPlayedAlbumsCache = null;
     _recentlyPlayedPlaylistCache = null;
     _mostPlayedCache = null;
@@ -1152,13 +1217,22 @@ class LarkController extends ChangeNotifier {
   _userPlaylistDefs = [];
   List<Playlist>? _userPlaylistsCache;
 
+  /// Same guard as [_likedLoaded]: never overwrite the stored playlists
+  /// with an empty list just because this controller happened to be
+  /// constructed before settings were loaded.
+  bool _userPlaylistsLoaded = false;
+
   void _restoreUserPlaylists() {
+    if (!SettingsService.instance.initialized) return;
+    _userPlaylistsLoaded = true;
     _userPlaylistDefs = SettingsService.decodeUserPlaylists(
       SettingsService.instance.userPlaylistsJson,
     );
   }
 
   void _persistUserPlaylists() {
+    if (!_userPlaylistsLoaded && _userPlaylistDefs.isEmpty) return;
+    _userPlaylistsLoaded = true;
     SettingsService.instance.setUserPlaylistsJson(
       SettingsService.encodeUserPlaylists(_userPlaylistDefs),
     );
@@ -1185,7 +1259,9 @@ class LarkController extends ChangeNotifier {
 
   Playlist createUserPlaylist(String name) {
     final trimmed = name.trim();
-    final id = 'user-${DateTime.now().millisecondsSinceEpoch}';
+    // Millisecond timestamp alone collided for rapid successive creates.
+    final id =
+        'user-${DateTime.now().millisecondsSinceEpoch}-${_random.nextInt(1 << 32).toRadixString(16)}';
     _userPlaylistDefs = [
       (
         id: id,
@@ -1325,6 +1401,7 @@ class LarkController extends ChangeNotifier {
     _mostPlayedCache = null;
     _favoritesCache = null;
     _recentlyPlayedAlbumsCache = null;
+    _recentlyPlayedResolvedCache = null;
     _albumByKey.clear();
     _recentlyPlayedPlaylistCache = null;
     _mostPlayedPlaylistCache = null;
@@ -1880,6 +1957,13 @@ class LarkController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // Last flush of user data: playlist/like writes are fire-and-forget
+    // async, so re-issue them during shutdown instead of relying on
+    // microtasks that may not run before the process exits. The setters
+    // update their in-memory fields synchronously and skip no-op writes.
+    _persistUserPlaylists();
+    _persistLiked();
+    _persistRecentlyPlayed();
     _stopLibraryWatcher();
     _timer?.cancel();
     _eqVersion.dispose();

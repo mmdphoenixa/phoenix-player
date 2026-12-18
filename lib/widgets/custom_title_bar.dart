@@ -39,8 +39,12 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   }
 
   Future<void> _checkMaximized() async {
-    final maximized = await windowManager.isMaximized();
-    if (mounted) setState(() => _maximized = maximized);
+    try {
+      final maximized = await windowManager.isMaximized();
+      if (mounted) setState(() => _maximized = maximized);
+    } catch (_) {
+      // No window_manager plugin (tests/web): keep the default icon.
+    }
   }
 
   Future<void> _minimize() async {
@@ -69,9 +73,9 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       child: Container(
         height: CustomTitleBar.height,
         decoration: BoxDecoration(
-          color: lark.isDark
-              ? const Color(0xFF112019).withValues(alpha: 0.95)
-              : lark.bgMain.withValues(alpha: 0.95),
+          // Matches the sidebar chrome (deep accent shade in dark mode);
+          // chromeBg already resolves to bgMain in light mode.
+          color: lark.chromeBg.withValues(alpha: 0.95),
           border: Border(
             bottom: BorderSide(color: lark.contentMain.withValues(alpha: 0.06)),
           ),

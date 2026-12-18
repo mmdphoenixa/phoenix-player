@@ -493,7 +493,7 @@ class _PlayerTopBar extends StatelessWidget {
           const SizedBox(width: 4),
           PopupMenuButton<String>(
             tooltip: 'More options',
-            color: lark.isDark ? const Color(0xFF1D3B2C) : lark.bgOverlay,
+            color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),

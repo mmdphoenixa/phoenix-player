@@ -386,7 +386,7 @@ class SettingsScreen extends StatelessWidget {
                 _AboutCard(controller: controller),
                 const SizedBox(height: 14),
                 Text(
-                  'Phoenix Player for Windows · version 1.0.0',
+                  'Phoenix Player for Windows · version 1.1.0',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10, color: lark.contentWeak),
                 ),
@@ -1290,7 +1290,7 @@ class _AboutCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Version 1.0.0 · Windows x64',
+                    'Version 1.1.0 · Windows x64',
                     style: TextStyle(fontSize: 10, color: lark.contentWeak),
                   ),
                 ],
@@ -1319,7 +1319,7 @@ class _AboutCard extends StatelessWidget {
                 onPressed: () => showLicensePage(
                   context: context,
                   applicationName: 'Phoenix Player for Windows',
-                  applicationVersion: '1.0.0',
+                  applicationVersion: '1.1.0',
                   applicationIcon: const Padding(
                     padding: EdgeInsets.all(8),
                     child: LarkBird(size: 42),

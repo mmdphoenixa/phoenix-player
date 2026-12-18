@@ -66,7 +66,11 @@ class LibraryScanner {
   static Map<String, Map<String, dynamic>>? _diskCache;
   static Timer? _diskCacheSaveTimer;
 
-  static Map<String, Map<String, dynamic>> _loadDiskCache() {
+  /// Loads the disk cache without blocking the UI isolate: the file
+  /// read is async and the JSON decode (potentially megabytes for large
+  /// libraries) runs in a worker isolate via compute(), falling back to
+  /// synchronous decoding if isolates are unavailable.
+  static Future<Map<String, Map<String, dynamic>>> _loadDiskCache() async {
     final loaded = _diskCache;
     if (loaded != null) return loaded;
     final cache = <String, Map<String, dynamic>>{};
@@ -74,15 +78,15 @@ class LibraryScanner {
       final path = _diskCachePath;
       if (path != null) {
         final file = File(path);
-        if (file.existsSync()) {
-          final decoded = jsonDecode(file.readAsStringSync());
-          if (decoded is Map<String, dynamic>) {
-            for (final entry in decoded.entries) {
-              if (entry.value is Map) {
-                cache[entry.key] = (entry.value as Map).cast<String, dynamic>();
-              }
-            }
+        if (await file.exists()) {
+          final content = await file.readAsString();
+          Map<String, Map<String, dynamic>> decoded;
+          try {
+            decoded = await compute(_decodeDiskCacheJson, content);
+          } catch (_) {
+            decoded = _decodeDiskCacheJson(content);
           }
+          cache.addAll(decoded);
         }
       }
     } catch (_) {
@@ -145,7 +149,7 @@ class LibraryScanner {
 
     // Stat everything first (cheap async IO): unchanged files are served
     // from _metadataCache without touching their tags or artwork.
-    final diskCache = _loadDiskCache();
+    final diskCache = await _loadDiskCache();
     final stats = await Future.wait(files.map((file) => file.stat()));
     final byPath = <String, ScannedSong>{};
     final toParse = <String>[];
@@ -595,6 +599,22 @@ class LibraryScanner {
     final seen = <String>{};
     return allSongs.where((song) => seen.add(song.filePath)).toList();
   }
+}
+
+/// Top-level JSON decode for the disk metadata cache, run via compute()
+/// so a multi-megabyte cache file cannot hitch the UI thread on startup.
+Map<String, Map<String, dynamic>> _decodeDiskCacheJson(String content) {
+  final cache = <String, Map<String, dynamic>>{};
+  final decoded = jsonDecode(content);
+  if (decoded is Map<String, dynamic>) {
+    for (final entry in decoded.entries) {
+      final value = entry.value;
+      if (value is Map) {
+        cache[entry.key] = value.cast<String, dynamic>();
+      }
+    }
+  }
+  return cache;
 }
 
 /// Worker-isolate entry point for [LibraryScanner.scanDirectory]:

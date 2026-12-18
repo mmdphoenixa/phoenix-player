@@ -37,12 +37,24 @@ Future<void> _main() async {
   await settings.init();
 
   final mini = settings.miniMode;
-  // Initialize platform-specific window manager
+  // Initialize platform-specific window manager with a solid background
+  // matching the theme surface (transparent windows force costly DWM
+  // alpha compositing on some GPUs — see platform_windows.dart).
+  final windowBrightness = switch (settings.themeMode) {
+    ThemeMode.light => Brightness.light,
+    ThemeMode.dark => Brightness.dark,
+    ThemeMode.system =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+  };
   await initWindowManager(
     size: mini
         ? const Size(380, 132)
         : Size(settings.windowWidth, settings.windowHeight),
     minimumSize: mini ? const Size(380, 132) : const Size(900, 560),
+    backgroundColor: LarkPalette.resolve(
+      settings.accent,
+      windowBrightness,
+    ).bgMain,
   );
   if (mini) {
     await setAlwaysOnTop(true);
@@ -103,6 +115,20 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
     if (accentChanged || themeChanged) {
       _lastAccent = _controller.accent;
       _lastThemeMode = _controller.themeMode;
+      // Keep the native window frame (resize border outside the Flutter
+      // surface) in sync with the theme; a stale startup color shows up
+      // as a visible mismatched frame around the window.
+      final brightness = switch (_controller.themeMode) {
+        ThemeMode.light => Brightness.light,
+        ThemeMode.dark => Brightness.dark,
+        ThemeMode.system =>
+          WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      };
+      unawaited(
+        setWindowBackgroundColor(
+          LarkPalette.resolve(_controller.accent, brightness).bgMain,
+        ),
+      );
       setState(() {}); // Only rebuild for theme/accent changes
     }
   }
@@ -487,6 +513,164 @@ class _LarkShellState extends State<LarkShell> {
     }
   }
 
+  // Identical-instance widget caches for the sidebar and mini player
+  // ONLY. Their keys cover every controller field they read at build
+  // time (position/volume update via their own listeners), so the
+  // framework's identical-widget short-circuit safely skips them when
+  // nothing they display changed.
+  //
+  // The four main screens must NOT be cached this way: they don't listen
+  // to the controller themselves and rely on the shell rebuilding them
+  // on every notification. Returning identical screen instances made
+  // the framework skip their rebuilds entirely — creating a playlist,
+  // opening its detail, or toggling a like then never appeared in the
+  // UI until the user switched pages. Fresh widget instances are cheap
+  // here (elements/State are reused); the screens' own `active` guards
+  // keep inactive pages empty.
+  Widget? _sidebarCache;
+  String? _sidebarCacheKey;
+  Widget? _miniPlayerCache;
+  String? _miniPlayerCacheKey;
+
+  Widget _sidebarWidget(bool rail) {
+    final key =
+        '$rail|${controller.navIndex}|${controller.sleepActive}|${controller.sleepLabel}|${controller.accent}|${controller.themeMode}';
+    if (_sidebarCacheKey == key && _sidebarCache != null) {
+      return _sidebarCache!;
+    }
+    _sidebarCacheKey = key;
+    return _sidebarCache = LarkSidebar(
+      controller: controller,
+      rail: rail,
+      onEqualizer: _openEqualizer,
+      onSleepTimer: _openSleepTimer,
+    );
+  }
+
+  // Invisible resize handles along the window edges/corners. The client
+  // area extends over the whole window (see flutter_window.cpp), so
+  // native border hit-testing never sees the edges; these handles drive
+  // window_manager.startResizing instead. Corners come last so they win
+  // over the straight edges.
+  List<Widget> _resizeHandles() {
+    Widget handle({
+      double? left,
+      double? top,
+      double? right,
+      double? bottom,
+      double width = 0,
+      double height = 0,
+      required String edge,
+      required SystemMouseCursor cursor,
+    }) {
+      return Positioned(
+        left: left,
+        top: top,
+        right: right,
+        bottom: bottom,
+        width: width == 0 ? null : width,
+        height: height == 0 ? null : height,
+        child: MouseRegion(
+          cursor: cursor,
+          // Pointer-down (not pan): the native sizing loop takes over
+          // from here, so no gesture-arena wait for movement slop.
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (_) => unawaited(startWindowResize(edge)),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+    }
+
+    const e = 8.0;
+    const c = 14.0;
+    return [
+      handle(
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: e,
+        edge: 'left',
+        cursor: SystemMouseCursors.resizeLeft,
+      ),
+      handle(
+        right: 0,
+        top: 0,
+        bottom: 0,
+        width: e,
+        edge: 'right',
+        cursor: SystemMouseCursors.resizeRight,
+      ),
+      handle(
+        top: 0,
+        left: 0,
+        right: 0,
+        height: e,
+        edge: 'top',
+        cursor: SystemMouseCursors.resizeUp,
+      ),
+      handle(
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: e,
+        edge: 'bottom',
+        cursor: SystemMouseCursors.resizeDown,
+      ),
+      handle(
+        left: 0,
+        top: 0,
+        width: c,
+        height: c,
+        edge: 'topLeft',
+        cursor: SystemMouseCursors.resizeUpLeft,
+      ),
+      handle(
+        right: 0,
+        top: 0,
+        width: c,
+        height: c,
+        edge: 'topRight',
+        cursor: SystemMouseCursors.resizeUpRight,
+      ),
+      handle(
+        left: 0,
+        bottom: 0,
+        width: c,
+        height: c,
+        edge: 'bottomLeft',
+        cursor: SystemMouseCursors.resizeDownLeft,
+      ),
+      handle(
+        right: 0,
+        bottom: 0,
+        width: c,
+        height: c,
+        edge: 'bottomRight',
+        cursor: SystemMouseCursors.resizeDownRight,
+      ),
+    ];
+  }
+
+  Widget _miniPlayerWidget() {
+    final song = controller.current;
+    final liked = song != null && controller.isLiked(song);
+    final key =
+        '${song?.id}|${song?.title}|${song?.artist}|${controller.isPlaying}|${controller.shuffle}|${controller.repeat}|${controller.sleepActive}|${controller.sleepLabel}|$liked|${controller.playbackError}|${controller.accent}|${controller.themeMode}';
+    if (_miniPlayerCacheKey == key && _miniPlayerCache != null) {
+      return _miniPlayerCache!;
+    }
+    _miniPlayerCacheKey = key;
+    return _miniPlayerCache = MiniPlayer(
+      controller: controller,
+      onOpenPlayer: _openPlayer,
+      onSleepTimer: _openSleepTimer,
+      onEqualizer: _openEqualizer,
+      onToggleMini: _toggleMiniMode,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lark = context.lark;
@@ -530,13 +714,13 @@ class _LarkShellState extends State<LarkShell> {
                       ),
                     Expanded(
                       child: Row(
+                        // Stretch: in rail mode the sidebar's natural
+                        // height (~405px) is shorter than the window, and
+                        // Row's default center alignment left bgMain bands
+                        // above/below the sidebar chrome.
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          LarkSidebar(
-                            controller: controller,
-                            rail: rail,
-                            onEqualizer: _openEqualizer,
-                            onSleepTimer: _openSleepTimer,
-                          ),
+                          _sidebarWidget(rail),
                           Expanded(
                             child: Container(
                               decoration: BoxDecoration(
@@ -569,29 +753,54 @@ class _LarkShellState extends State<LarkShell> {
                                     child: IndexedStack(
                                       index: controller.navIndex,
                                       children: [
-                                        // Inactive pages build nothing:
-                                        // IndexedStack would otherwise lay
-                                        // out all four screens on every
-                                        // controller notification.
-                                        HomeScreen(
-                                          controller: controller,
-                                          onEqualizer: _openEqualizer,
-                                          onSleepTimer: _openSleepTimer,
-                                          active: controller.navIndex == 0,
+                                        // Each screen subscribes to the
+                                        // controller itself: it rebuilds on
+                                        // controller notifications (new
+                                        // instance from the builder), but a
+                                        // shell rebuild caused only by a
+                                        // window resize does NOT rerun the
+                                        // builder, so screens relayout
+                                        // without rebuilding — the previous
+                                        // identical-instance cache got this
+                                        // backwards (it also swallowed
+                                        // controller-driven updates).
+                                        // Inactive pages build nothing via
+                                        // their `active` guard.
+                                        ListenableBuilder(
+                                          listenable: controller,
+                                          builder: (context, _) => HomeScreen(
+                                            controller: controller,
+                                            onEqualizer: _openEqualizer,
+                                            onSleepTimer: _openSleepTimer,
+                                            active: controller.navIndex == 0,
+                                          ),
                                         ),
-                                        MusicScreen(
-                                          controller: controller,
-                                          active: controller.navIndex == 1,
+                                        ListenableBuilder(
+                                          listenable: controller,
+                                          builder: (context, _) => MusicScreen(
+                                            controller: controller,
+                                            active: controller.navIndex == 1,
+                                          ),
                                         ),
-                                        PlaylistsScreen(
-                                          controller: controller,
-                                          active: controller.navIndex == 2,
+                                        ListenableBuilder(
+                                          listenable: controller,
+                                          builder: (context, _) =>
+                                              PlaylistsScreen(
+                                                controller: controller,
+                                                active:
+                                                    controller.navIndex == 2,
+                                              ),
                                         ),
-                                        SettingsScreen(
-                                          controller: controller,
-                                          onEqualizer: _openEqualizer,
-                                          onSleepTimer: _openSleepTimer,
-                                          active: controller.navIndex == 3,
+                                        ListenableBuilder(
+                                          listenable: controller,
+                                          builder: (context, _) =>
+                                              SettingsScreen(
+                                                controller: controller,
+                                                onEqualizer: _openEqualizer,
+                                                onSleepTimer: _openSleepTimer,
+                                                active:
+                                                    controller.navIndex == 3,
+                                              ),
                                         ),
                                       ],
                                     ),
@@ -603,26 +812,33 @@ class _LarkShellState extends State<LarkShell> {
                         ],
                       ),
                     ),
-                    MiniPlayer(
-                      controller: controller,
-                      onOpenPlayer: _openPlayer,
-                      onSleepTimer: _openSleepTimer,
-                      onEqualizer: _openEqualizer,
-                      onToggleMini: _toggleMiniMode,
-                    ),
+                    _miniPlayerWidget(),
                   ],
                 ),
                 if (controller.fullPlayerOpen)
                   Positioned.fill(
-                    child: FullPlayer(
-                      controller: controller,
-                      onClose: controller.closePlayer,
-                      onEqualizer: _openEqualizer,
-                      onSleepTimer: _openSleepTimer,
+                    // Same resize-skip treatment as the main screens.
+                    child: ListenableBuilder(
+                      listenable: controller,
+                      builder: (context, _) => FullPlayer(
+                        controller: controller,
+                        onClose: controller.closePlayer,
+                        onEqualizer: _openEqualizer,
+                        onSleepTimer: _openSleepTimer,
+                      ),
                     ),
                   ),
                 if (controller.searchOpen)
-                  Positioned.fill(child: SearchOverlay(controller: controller)),
+                  Positioned.fill(
+                    child: ListenableBuilder(
+                      listenable: controller,
+                      builder: (context, _) =>
+                          SearchOverlay(controller: controller),
+                    ),
+                  ),
+                // Resize handles last (topmost) so window resizing works
+                // over every surface, including the full player.
+                ..._resizeHandles(),
               ],
             );
           },

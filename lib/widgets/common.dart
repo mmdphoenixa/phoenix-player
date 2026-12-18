@@ -10,9 +10,11 @@ import '../theme/lark_theme.dart';
 /// wheel / trackpad interpolation via silky_scroll). Desktop-tuned:
 /// much shorter than the package default (1600ms — and even 900ms —
 /// feels floaty/laggy under continuous wheel input) and no mobile
-/// stretch-overscroll effect on Windows.
+/// stretch-overscroll effect on Windows. 350ms still smooths wheel
+/// steps without the trailing, "swimming" feel longer durations give
+/// on a desktop pointer.
 const silkyScrollConfig = SilkyScrollConfig(
-  silkyScrollDuration: Duration(milliseconds: 500),
+  silkyScrollDuration: Duration(milliseconds: 350),
   animationCurve: Curves.easeOutCubic,
   enableStretchEffect: false,
 );

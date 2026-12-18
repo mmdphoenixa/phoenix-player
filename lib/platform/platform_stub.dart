@@ -5,7 +5,10 @@ import 'dart:ui' as ui;
 Future<void> initWindowManager({
   ui.Size size = const ui.Size(1280, 720),
   ui.Size minimumSize = const ui.Size(900, 560),
+  ui.Color backgroundColor = const ui.Color(0xFF101613),
 }) async {}
+
+Future<void> setWindowBackgroundColor(ui.Color color) async {}
 
 Future<void> setWindowSize(double width, double height) async {}
 
@@ -24,6 +27,8 @@ Future<void> unmaximizeWindow() async {}
 Future<bool> isWindowMaximized() async => false;
 
 Future<void> setAlwaysOnTop(bool value) async {}
+
+Future<void> startWindowResize(String edge) async {}
 
 Future<void> startWindowDrag() async {}
 
