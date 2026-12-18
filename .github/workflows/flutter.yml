@@ -21,6 +21,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Pinned to the development SDK: newer Flutter marks the
+          # material.dart import itself deprecated (34 infos -> analyze
+          # exits 1), so CI must match the version the code targets.
+          flutter-version: '3.47.0'
           cache: true
       - name: Install dependencies
         run: flutter pub get
