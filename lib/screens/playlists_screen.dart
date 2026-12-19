@@ -3,11 +3,14 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:silky_scroll/silky_scroll.dart';
 
 import '../data/library.dart';
+import '../services/settings_service.dart';
 import '../state/lark_controller.dart';
 import '../theme/lark_theme.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
+
+const _playlistPageSortOptions = ['Recently added', 'Name', 'Most songs'];
 
 class PlaylistsScreen extends StatefulWidget {
   const PlaylistsScreen({
@@ -28,6 +31,44 @@ class PlaylistsScreen extends StatefulWidget {
 
 class _PlaylistsScreenState extends State<PlaylistsScreen> {
   LarkController get controller => widget.controller;
+
+  // Remembered sort orders (see SettingsService.sortFor): the "My
+  // playlists" grid and the playlist detail song list sort independently.
+  late int _playlistsPageSort;
+  late int _playlistDetailSort;
+
+  @override
+  void initState() {
+    super.initState();
+    final settings = SettingsService.instance;
+    int restored(String section, int count) {
+      final v = settings.sortFor(section);
+      return v >= 0 && v < count ? v : 0;
+    }
+
+    _playlistsPageSort = restored(
+      'playlists_page',
+      _playlistPageSortOptions.length,
+    );
+    _playlistDetailSort = restored('playlist_detail', kSongSortOptions.length);
+  }
+
+  void _saveSort(String section, int index) {
+    SettingsService.instance.setSortFor(section, index);
+  }
+
+  List<Playlist> _sortUserPlaylists(List<Playlist> list) {
+    final sorted = List.of(list);
+    switch (_playlistsPageSort) {
+      case 1:
+        sorted.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+      case 2:
+        sorted.sort((a, b) => b.songs.length.compareTo(a.songs.length));
+    }
+    return sorted;
+  }
 
   List<Playlist> get _allPlaylists => [
     ...controller.smartPlaylists,
@@ -50,9 +91,17 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     if (!widget.active) return const SizedBox.shrink();
     final opened = _opened;
     if (opened != null) {
+      final detailSongs = sortSongsBy(opened.songs, _playlistDetailSort);
+      final playable = opened.copyWith(songs: detailSongs);
       return _PlaylistDetail(
         playlist: opened,
         controller: controller,
+        displaySongs: detailSongs,
+        sortLabel: kSongSortOptions[_playlistDetailSort],
+        onSortSelected: (i) {
+          setState(() => _playlistDetailSort = i);
+          _saveSort('playlist_detail', i);
+        },
         onBack: controller.closeOpenedPlaylist,
         onDelete: opened.isSmart
             ? null
@@ -64,8 +113,8 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                   icon: Icons.delete_outline_rounded,
                 );
               },
-        onPlay: () => controller.playPlaylist(opened),
-        onShuffle: () => controller.playPlaylist(opened, shuffled: true),
+        onPlay: () => controller.playPlaylist(playable),
+        onShuffle: () => controller.playPlaylist(playable, shuffled: true),
         onAddSongs: opened.isSmart ? null : () => _showAddSongsPicker(opened),
         onRemoveSong: opened.isSmart
             ? null
@@ -74,8 +123,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     }
 
     final userPlaylists = controller.userPlaylists;
-    return Scrollbar(
-      child: SilkyCustomScrollView(
+    final sortedUserPlaylists = _sortUserPlaylists(userPlaylists);
+    return ControlledScrollbar(
+      child: (scrollController) => SilkyCustomScrollView(
+        controller: scrollController,
         silkyConfig: silkyScrollConfig,
         key: const PageStorageKey('playlists-scroll'),
         // Pre-build cards ahead of the viewport (see music_screen.dart).
@@ -158,6 +209,14 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                             '${userPlaylists.length} playlists · all stored on this device',
                         actionLabel: 'New playlist',
                         onAction: _createPlaylist,
+                        trailing: SortButton(
+                          value: _playlistPageSortOptions[_playlistsPageSort],
+                          options: _playlistPageSortOptions,
+                          onSelected: (i) {
+                            setState(() => _playlistsPageSort = i);
+                            _saveSort('playlists_page', i);
+                          },
+                        ),
                       ),
                       const SizedBox(height: 14),
                     ],
@@ -181,12 +240,12 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 22,
                   ),
-                  itemCount: userPlaylists.length + 1,
+                  itemCount: sortedUserPlaylists.length + 1,
                   itemBuilder: (context, index) {
                     if (index == 0) {
                       return _CreatePlaylistCard(onTap: _createPlaylist);
                     }
-                    final playlist = userPlaylists[index - 1];
+                    final playlist = sortedUserPlaylists[index - 1];
                     return _PlaylistCard(
                       playlist: playlist,
                       controller: controller,
@@ -690,6 +749,9 @@ class _PlaylistDetail extends StatelessWidget {
     required this.onShuffle,
     this.onAddSongs,
     this.onRemoveSong,
+    this.displaySongs,
+    this.sortLabel,
+    this.onSortSelected,
   });
 
   final Playlist playlist;
@@ -701,11 +763,18 @@ class _PlaylistDetail extends StatelessWidget {
   final VoidCallback? onAddSongs;
   final ValueChanged<Song>? onRemoveSong;
 
+  /// Songs in the detail's remembered display order (defaults to the
+  /// playlist's stored order).
+  final List<Song>? displaySongs;
+  final String? sortLabel;
+  final ValueChanged<int>? onSortSelected;
+
   @override
   Widget build(BuildContext context) {
     final lark = context.lark;
     final covers = controller.coversFor(playlist);
-    final hasSongs = playlist.songs.isNotEmpty;
+    final songs = displaySongs ?? playlist.songs;
+    final hasSongs = songs.isNotEmpty;
 
     final cover = SizedBox(
       width: 208,
@@ -805,8 +874,9 @@ class _PlaylistDetail extends StatelessWidget {
 
     // Lazy slivers: only visible playlist rows are built, instead of the
     // whole (potentially huge) list inside a shrinkWrap scroll view.
-    return Scrollbar(
-      child: SilkyCustomScrollView(
+    return ControlledScrollbar(
+      child: (scrollController) => SilkyCustomScrollView(
+        controller: scrollController,
         silkyConfig: silkyScrollConfig,
         key: PageStorageKey('playlist-${playlist.id}'),
         // Pre-build rows ahead of the viewport (see music_screen.dart).
@@ -945,6 +1015,14 @@ class _PlaylistDetail extends StatelessWidget {
                                   ),
                             ),
                           const Spacer(),
+                          if (sortLabel != null && onSortSelected != null) ...[
+                            SortButton(
+                              value: sortLabel!,
+                              options: kSongSortOptions,
+                              onSelected: onSortSelected!,
+                            ),
+                            const SizedBox(width: 12),
+                          ],
                           if (hasSongs)
                             Text(
                               formatLongDuration(playlist.totalDuration),
@@ -974,15 +1052,15 @@ class _PlaylistDetail extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(side, 0, side, 36),
                 sliver: hasSongs
                     ? SliverList.builder(
-                        itemCount: playlist.songs.length + 1,
+                        itemCount: songs.length + 1,
                         itemBuilder: (context, index) {
                           if (index == 0) return const SongListHeader();
                           final i = index - 1;
                           return SongRow(
-                            key: ValueKey(playlist.songs[i].id),
-                            song: playlist.songs[i],
+                            key: ValueKey(songs[i].id),
+                            song: songs[i],
                             controller: controller,
-                            queue: playlist.songs,
+                            queue: songs,
                             index: i,
                             showIndex: true,
                             trailing: onRemoveSong == null
@@ -992,8 +1070,7 @@ class _PlaylistDetail extends StatelessWidget {
                                     tooltip: 'Remove from playlist',
                                     size: 32,
                                     iconSize: 17,
-                                    onTap: () =>
-                                        onRemoveSong!(playlist.songs[i]),
+                                    onTap: () => onRemoveSong!(songs[i]),
                                   ),
                           );
                         },

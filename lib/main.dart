@@ -55,6 +55,11 @@ Future<void> _main() async {
       settings.accent,
       windowBrightness,
     ).bgMain,
+    // Restore the last windowed position (not in mini mode: its compact
+    // bar always opens centered at its fixed size).
+    position: (!mini && settings.windowX != null && settings.windowY != null)
+        ? Offset(settings.windowX!, settings.windowY!)
+        : null,
   );
   if (mini) {
     await setAlwaysOnTop(true);
@@ -84,6 +89,7 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
   final LarkController _controller = LarkController();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   Timer? _splashTimer;
+  Timer? _windowSaveTimer;
   bool _splashVisible = true;
   bool _folderPromptShown = false;
   LarkAccent? _lastAccent;
@@ -107,6 +113,36 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
     }
     // Listen to controller changes for theme/accent only
     _controller.addListener(_onControllerChange);
+    // Persist windowed bounds (size + position + maximized) so the next
+    // launch reopens exactly where the user left the window.
+    unawaited(
+      installWindowStateHook(
+        onResized: _scheduleWindowStateSave,
+        onMoved: _scheduleWindowStateSave,
+        onMaximizeChanged: (maximized) {
+          unawaited(SettingsService.instance.setWindowMaximized(maximized));
+          if (!maximized) _scheduleWindowStateSave();
+        },
+      ),
+    );
+  }
+
+  void _scheduleWindowStateSave() {
+    _windowSaveTimer?.cancel();
+    _windowSaveTimer = Timer(const Duration(milliseconds: 350), () {
+      unawaited(_saveWindowState());
+    });
+  }
+
+  Future<void> _saveWindowState() async {
+    if (!mounted || _controller.miniMode) return;
+    final bounds = await getWindowBounds();
+    // While maximized, getSize/getPosition report the maximized rect —
+    // keep the last windowed bounds for the eventual restore.
+    if (bounds == null || bounds.maximized) return;
+    final settings = SettingsService.instance;
+    await settings.setWindowSize(bounds.w, bounds.h);
+    await settings.setWindowPosition(bounds.x, bounds.y);
   }
 
   void _onControllerChange() {
@@ -203,6 +239,7 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
   void dispose() {
     CrashHandler.instance.stop();
     _splashTimer?.cancel();
+    _windowSaveTimer?.cancel();
     _controller.removeListener(_onControllerChange);
     _controller.dispose();
     // Release the audio engine (players, streams, timers) synchronously

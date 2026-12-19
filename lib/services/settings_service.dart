@@ -39,6 +39,8 @@ class SettingsService extends ChangeNotifier {
   static const _kEqBass = 'eq_bass';
   static const _kWindowWidth = 'window_width';
   static const _kWindowHeight = 'window_height';
+  static const _kWindowX = 'window_x';
+  static const _kWindowY = 'window_y';
   static const _kWindowMaximized = 'window_maximized';
   static const _kMiniMode = 'mini_mode';
   static const _kPlaybackEngine = 'playback_engine';
@@ -48,6 +50,10 @@ class SettingsService extends ChangeNotifier {
   static const _kUserPlaylistsJson = 'user_playlists_json';
   static const _kLikedSongIds = 'liked_song_ids';
   static const _kRecentlyPlayedIds = 'recently_played_ids';
+  static const _kSectionSortsJson = 'section_sorts_json';
+  static const _kLastQueueIds = 'last_queue_ids';
+  static const _kLastSongId = 'last_song_id';
+  static const _kLastPositionMs = 'last_position_ms';
   static const _kSearchHistory = 'search_history';
 
   SharedPreferences? _prefs;
@@ -72,6 +78,8 @@ class SettingsService extends ChangeNotifier {
   double _eqBass = 0.55;
   double _windowWidth = 1280;
   double _windowHeight = 720;
+  double? _windowX;
+  double? _windowY;
   bool _windowMaximized = false;
   bool _miniMode = false;
   PlaybackEngine _playbackEngine = PlaybackEngine.legacy;
@@ -81,6 +89,10 @@ class SettingsService extends ChangeNotifier {
   String? _userPlaylistsJson;
   List<String> _likedSongIds = [];
   List<String> _recentlyPlayedIds = [];
+  Map<String, int> _sectionSorts = {};
+  List<String> _lastQueueIds = [];
+  String? _lastSongId;
+  int _lastPositionMs = 0;
   List<String> _searchHistory = [];
 
   // Getters
@@ -102,6 +114,10 @@ class SettingsService extends ChangeNotifier {
   double get eqBass => _eqBass;
   double get windowWidth => _windowWidth;
   double get windowHeight => _windowHeight;
+
+  /// Last windowed-mode top-left position (physical pixels), if saved.
+  double? get windowX => _windowX;
+  double? get windowY => _windowY;
   bool get windowMaximized => _windowMaximized;
   bool get miniMode => _miniMode;
   PlaybackEngine get playbackEngine => _playbackEngine;
@@ -116,6 +132,12 @@ class SettingsService extends ChangeNotifier {
 
   /// Persisted favourite song ids (scanned file paths), in like order.
   List<String> get likedSongIds => List.unmodifiable(_likedSongIds);
+
+  /// Last playback session for resume-after-restart: queue song ids in
+  /// playback order, the current song id and the exact position.
+  List<String> get lastQueueIds => List.unmodifiable(_lastQueueIds);
+  String? get lastSongId => _lastSongId;
+  int get lastPositionMs => _lastPositionMs;
 
   /// Persisted recently-played song ids, newest first (max 20).
   List<String> get recentlyPlayedIds => List.unmodifiable(_recentlyPlayedIds);
@@ -148,6 +170,8 @@ class SettingsService extends ChangeNotifier {
     _eqBass = _prefs?.getDouble(_kEqBass) ?? 0.55;
     _windowWidth = _prefs?.getDouble(_kWindowWidth) ?? 1280;
     _windowHeight = _prefs?.getDouble(_kWindowHeight) ?? 720;
+    _windowX = _prefs?.getDouble(_kWindowX);
+    _windowY = _prefs?.getDouble(_kWindowY);
     _windowMaximized = _prefs?.getBool(_kWindowMaximized) ?? false;
     _miniMode = _prefs?.getBool(_kMiniMode) ?? false;
     // Playback engine: migrate the legacy crossfade bool when the new
@@ -173,6 +197,10 @@ class SettingsService extends ChangeNotifier {
     _userPlaylistsJson = _prefs?.getString(_kUserPlaylistsJson);
     _likedSongIds = _prefs?.getStringList(_kLikedSongIds) ?? [];
     _recentlyPlayedIds = _prefs?.getStringList(_kRecentlyPlayedIds) ?? [];
+    _sectionSorts = _decodeSectionSorts(_prefs?.getString(_kSectionSortsJson));
+    _lastQueueIds = _prefs?.getStringList(_kLastQueueIds) ?? [];
+    _lastSongId = _prefs?.getString(_kLastSongId);
+    _lastPositionMs = _prefs?.getInt(_kLastPositionMs) ?? 0;
     _searchHistory = _prefs?.getStringList(_kSearchHistory) ?? [];
 
     _initialized = true;
@@ -342,6 +370,15 @@ class SettingsService extends ChangeNotifier {
     // Don't notify for window size changes to avoid rebuild storms
   }
 
+  Future<void> setWindowPosition(double x, double y) async {
+    if (_windowX == x && _windowY == y) return;
+    _windowX = x;
+    _windowY = y;
+    await _prefs?.setDouble(_kWindowX, x);
+    await _prefs?.setDouble(_kWindowY, y);
+    // Don't notify (called from debounced move/resize saves).
+  }
+
   Future<void> setWindowMaximized(bool maximized) async {
     if (_windowMaximized == maximized) return;
     _windowMaximized = maximized;
@@ -459,6 +496,53 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Per-section sort preferences (section key -> option index), e.g.
+  /// 'songs', 'albums', 'artists', 'folders', 'album_detail',
+  /// 'artist_detail', 'folder_detail', 'playlist_detail',
+  /// 'playlists_page'. Persisted as one JSON string so adding sections
+  /// never migrates old keys.
+  int sortFor(String section) => _sectionSorts[section] ?? 0;
+
+  Future<void> setSortFor(String section, int index) async {
+    _sectionSorts[section] = index;
+    await _prefs?.setString(_kSectionSortsJson, jsonEncode(_sectionSorts));
+    notifyListeners();
+  }
+
+  static Map<String, int> _decodeSectionSorts(String? json) {
+    if (json == null || json.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! Map) return {};
+      return {
+        for (final e in decoded.entries)
+          if (e.key is String && e.value is num)
+            e.key as String: (e.value as num).toInt(),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Persists the playback session snapshot (see [lastQueueIds]).
+  /// Called frequently during playback; no listener notification.
+  Future<void> setPlaybackSession({
+    required List<String> queueIds,
+    required String? songId,
+    required int positionMs,
+  }) async {
+    _lastQueueIds = List.of(queueIds);
+    _lastSongId = songId;
+    _lastPositionMs = positionMs;
+    await _prefs?.setStringList(_kLastQueueIds, _lastQueueIds);
+    if (songId == null) {
+      await _prefs?.remove(_kLastSongId);
+    } else {
+      await _prefs?.setString(_kLastSongId, songId);
+    }
+    await _prefs?.setInt(_kLastPositionMs, positionMs);
+  }
+
   Future<void> setSearchHistory(List<String> value) async {
     _searchHistory = List.of(value);
     await _prefs?.setStringList(_kSearchHistory, _searchHistory);
@@ -486,6 +570,8 @@ class SettingsService extends ChangeNotifier {
     _eqBass = 0.55;
     _windowWidth = 1280;
     _windowHeight = 720;
+    _windowX = null;
+    _windowY = null;
     _windowMaximized = false;
     _miniMode = false;
     _playbackEngine = PlaybackEngine.legacy;
@@ -495,6 +581,10 @@ class SettingsService extends ChangeNotifier {
     _userPlaylistsJson = null;
     _likedSongIds = [];
     _recentlyPlayedIds = [];
+    _sectionSorts = {};
+    _lastQueueIds = [];
+    _lastSongId = null;
+    _lastPositionMs = 0;
     _searchHistory = [];
     notifyListeners();
   }

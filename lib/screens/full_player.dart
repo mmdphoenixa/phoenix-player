@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/library.dart';
 import '../services/lyrics_service.dart';
+import '../services/online_lyrics_service.dart';
 import '../services/settings_service.dart';
 import '../state/lark_controller.dart';
 import '../theme/lark_theme.dart';
@@ -632,10 +633,8 @@ class _PlayerStage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              song.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            MarqueeText(
+                              text: song.title,
                               style: context.texts.displayMedium?.copyWith(
                                 fontSize: ultraCompact
                                     ? 20
@@ -648,11 +647,10 @@ class _PlayerStage extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              controller.playbackError ??
+                            MarqueeText(
+                              text:
+                                  controller.playbackError ??
                                   '${song.artist}  ·  ${song.album}  ·  ${song.duration.inMinutes} min',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: controller.playbackError != null
@@ -1568,6 +1566,27 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     await _loadForCurrent();
   }
 
+  Future<void> _openOnlineLyrics() async {
+    final song = widget.controller.current;
+    if (song == null) return;
+    if (!_canEditLyrics) {
+      showLarkSnack(context, _editDisabledReason, icon: Icons.lyrics_outlined);
+      return;
+    }
+    final installed = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.55),
+      builder: (context) => _OnlineLyricsDialog(song: song),
+    );
+    if (installed != true || !mounted) return;
+    showLarkSnack(
+      context,
+      'Lyrics installed',
+      icon: Icons.check_circle_rounded,
+    );
+    await _loadForCurrent();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return _buildLoading(context);
@@ -1607,15 +1626,30 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                     onTap: _canEditLyrics ? _openLyricsEditor : null,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    data.synced ? 'SYNCED' : 'PLAIN TEXT',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 8.5,
-                      letterSpacing: 1.4,
-                      fontWeight: FontWeight.w700,
-                      color: data.synced ? lark.brandContent : lark.contentWeak,
+                  _LyricsEditButton(
+                    key: const ValueKey('search-online-lyrics-button'),
+                    label: 'Search online',
+                    icon: Icons.cloud_download_outlined,
+                    tooltip: _canEditLyrics
+                        ? 'Search online lyrics'
+                        : _editDisabledReason,
+                    onTap: _canEditLyrics ? _openOnlineLyrics : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      data.synced ? 'SYNCED' : 'PLAIN TEXT',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w700,
+                        color: data.synced
+                            ? lark.brandContent
+                            : lark.contentWeak,
+                      ),
                     ),
                   ),
                 ],
@@ -1844,6 +1878,24 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                     ),
                   ),
                 ),
+                SizedBox(height: compact ? 6 : 10),
+                Tooltip(
+                  message: canEdit
+                      ? 'Search online lyrics'
+                      : _editDisabledReason,
+                  child: Opacity(
+                    opacity: canEdit ? 1 : 0.5,
+                    child: LarkButton(
+                      key: const ValueKey('search-online-lyrics-empty-button'),
+                      label: 'Search online',
+                      icon: Icons.cloud_download_outlined,
+                      height: compact ? 32 : 38,
+                      fontSize: 12.5,
+                      style: LarkButtonStyle.outline,
+                      onPressed: canEdit ? _openOnlineLyrics : null,
+                    ),
+                  ),
+                ),
                 if (!canEdit) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -1915,6 +1967,290 @@ class _LyricsEditButton extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Online lyrics search over the phoenix-lyrics GitHub repository.
+/// Pops `true` after a match was downloaded, validated and installed
+/// as the song's `.lrc` sidecar; the panel state then reloads lyrics.
+class _OnlineLyricsDialog extends StatefulWidget {
+  const _OnlineLyricsDialog({required this.song});
+
+  final Song song;
+
+  @override
+  State<_OnlineLyricsDialog> createState() => _OnlineLyricsDialogState();
+}
+
+class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _artistCtrl;
+  bool _searching = false;
+  String? _error;
+  List<OnlineLyricMatch>? _results;
+  String? _installingPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl = TextEditingController(text: widget.song.title);
+    _artistCtrl = TextEditingController(text: widget.song.artist);
+    _search();
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _artistCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final title = _titleCtrl.text.trim();
+    final artist = _artistCtrl.text.trim();
+    if (title.isEmpty && artist.isEmpty) {
+      setState(() {
+        _error = 'Enter a song title or artist to search.';
+        _results = null;
+      });
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _error = null;
+    });
+    try {
+      final results = await OnlineLyricsService.search(
+        title: title,
+        artist: artist,
+      );
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _results = results;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _error =
+            'Could not search the lyrics repository. '
+            'Check your connection and try again.';
+        _results = null;
+      });
+    }
+  }
+
+  Future<void> _install(OnlineLyricMatch match) async {
+    setState(() {
+      _installingPath = match.path;
+      _error = null;
+    });
+    try {
+      final content = await OnlineLyricsService.download(match.path);
+      final parsed = LyricsService.parseLyrics(content);
+      if (parsed.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _installingPath = null;
+          _error = 'That file has no readable lyrics.';
+        });
+        return;
+      }
+      await LyricsService.saveLyricsForSong(widget.song, content);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _installingPath = null;
+        _error =
+            'Could not install those lyrics. '
+            'Check that the audio folder is writable.';
+      });
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
+  Widget _field(TextEditingController ctrl, String label) {
+    final lark = context.lark;
+    return TextField(
+      controller: ctrl,
+      onSubmitted: (_) => _search(),
+      style: TextStyle(fontSize: 13, color: lark.contentMain),
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        filled: true,
+        fillColor: lark.bgMain.withValues(alpha: 0.5),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: lark.contentMain.withValues(alpha: 0.1),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: lark.brandContent, width: 1.4),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResults(LarkColors lark) {
+    if (_searching) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(28),
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2.2),
+          ),
+        ),
+      );
+    }
+    if (_error != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Text(
+          _error!,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12.5, color: Color(0xFFFF8A80)),
+        ),
+      );
+    }
+    final results = _results;
+    if (results == null) return const SizedBox(height: 90);
+    if (results.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Text(
+          'No matching lyrics in the repository yet.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12.5, color: lark.contentWeak),
+        ),
+      );
+    }
+    return ListView.separated(
+      shrinkWrap: true,
+      itemCount: results.length,
+      separatorBuilder: (_, _) => Divider(height: 1, color: lark.hairline),
+      itemBuilder: (context, index) {
+        final match = results[index];
+        final installing = _installingPath == match.path;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              Icon(Icons.lyrics_outlined, size: 18, color: lark.contentSoft),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      match.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: lark.contentMain,
+                      ),
+                    ),
+                    Text(
+                      match.path,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: lark.contentWeak),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              LarkButton(
+                label: installing ? 'Installing…' : 'Download & Install',
+                icon: Icons.download_rounded,
+                height: 34,
+                fontSize: 12,
+                style: LarkButtonStyle.tonal,
+                onPressed: _installingPath == null
+                    ? () => _install(match)
+                    : null,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    return Dialog(
+      child: Container(
+        width: 520,
+        constraints: const BoxConstraints(maxHeight: 620),
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.cloud_download_outlined,
+                  color: lark.brandContent,
+                  size: 22,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Search online lyrics',
+                    style: context.texts.titleLarge,
+                  ),
+                ),
+                LarkIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Close',
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'From the phoenix-lyrics repository on GitHub. Downloaded '
+              'lyrics are saved next to the audio file.',
+              style: TextStyle(fontSize: 12, color: lark.contentSoft),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(child: _field(_titleCtrl, 'Song title')),
+                const SizedBox(width: 10),
+                Expanded(child: _field(_artistCtrl, 'Artist')),
+                const SizedBox(width: 10),
+                LarkButton(
+                  label: 'Search',
+                  icon: Icons.search_rounded,
+                  height: 40,
+                  fontSize: 12.5,
+                  onPressed: _searching ? null : _search,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Flexible(child: _buildResults(lark)),
+          ],
         ),
       ),
     );

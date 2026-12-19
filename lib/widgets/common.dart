@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:silky_scroll/silky_scroll.dart';
 
+import '../data/library.dart';
 import '../theme/lark_theme.dart';
 
 /// Shared smooth-scrolling tuning for every scrollable surface (mouse
@@ -18,6 +19,151 @@ const silkyScrollConfig = SilkyScrollConfig(
   animationCurve: Curves.easeOutCubic,
   enableStretchEffect: false,
 );
+
+/// Shared song-list sort options (index = persisted sort preference).
+const kSongSortOptions = ['Title', 'Artist', 'Album', 'Duration', 'Date Added'];
+
+/// Returns [source] sorted by the [kSongSortOptions] mode at [sort].
+List<Song> sortSongsBy(List<Song> source, int sort) {
+  final songs = List.of(source);
+  switch (sort) {
+    case 1:
+      songs.sort((a, b) => a.artist.compareTo(b.artist));
+    case 2:
+      songs.sort((a, b) => a.album.compareTo(b.album));
+    case 3:
+      songs.sort((a, b) => a.duration.compareTo(b.duration));
+    case 4:
+      // "Date Added": newest scanned file (modified time) first.
+      songs.sort((a, b) {
+        final byDate = (b.addedAt ?? DateTime(0)).compareTo(
+          a.addedAt ?? DateTime(0),
+        );
+        return byDate != 0 ? byDate : a.title.compareTo(b.title);
+      });
+    default:
+      songs.sort((a, b) => a.title.compareTo(b.title));
+  }
+  return List.unmodifiable(songs);
+}
+
+/// Single-line text that scrolls horizontally (marquee loop) instead of
+/// ellipsizing when it overflows its bounds — used for track titles in
+/// the full and mini players so long names stay readable. Short text
+/// renders as a plain [Text] with no animation.
+class MarqueeText extends StatefulWidget {
+  const MarqueeText({
+    super.key,
+    required this.text,
+    this.style,
+    this.textAlign = TextAlign.start,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final TextAlign textAlign;
+
+  @override
+  State<MarqueeText> createState() => _MarqueeTextState();
+}
+
+class _MarqueeTextState extends State<MarqueeText>
+    with TickerProviderStateMixin {
+  final ScrollController _controller = ScrollController();
+  AnimationController? _anim;
+  int _loopToken = 0;
+  String? _loopKey;
+
+  @override
+  void dispose() {
+    _loopToken++;
+    _anim?.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _maybeStart(String key, bool overflow) {
+    if (key == _loopKey) return;
+    _loopKey = key;
+    final token = ++_loopToken;
+    _anim?.dispose();
+    _anim = null;
+    if (!overflow) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || token != _loopToken || !_controller.hasClients) {
+        return;
+      }
+      final maxExtent = _controller.position.maxScrollExtent;
+      if (maxExtent <= 0) return;
+      // One controller drives hold → linear scroll → hold; restarting
+      // from 0 on completion loops seamlessly. Ticker-based (no
+      // Timers), so widget disposal leaves nothing pending.
+      final scrollMs = (maxExtent / 45 * 1000).clamp(200.0, 20000.0).round();
+      final anim = AnimationController(
+        vsync: this,
+        duration: Duration(milliseconds: 1200 + scrollMs + 1200),
+      );
+      _anim = anim;
+      final sequence = TweenSequence<double>([
+        TweenSequenceItem(tween: ConstantTween<double>(0), weight: 1200),
+        TweenSequenceItem(
+          tween: Tween<double>(begin: 0, end: maxExtent),
+          weight: scrollMs.toDouble(),
+        ),
+        TweenSequenceItem(
+          tween: ConstantTween<double>(maxExtent),
+          weight: 1200,
+        ),
+      ]);
+      anim.addListener(() {
+        if (mounted && token == _loopToken && _controller.hasClients) {
+          _controller.jumpTo(sequence.evaluate(anim));
+        }
+      });
+      anim.addStatusListener((status) {
+        if (status == AnimationStatus.completed &&
+            mounted &&
+            token == _loopToken) {
+          anim.forward(from: 0);
+        }
+      });
+      anim.forward();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final style = widget.style ?? DefaultTextStyle.of(context).style;
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+        )..layout(maxWidth: double.infinity);
+        final overflow = painter.width > constraints.maxWidth + 0.5;
+        _maybeStart(
+          '${widget.text}|${constraints.maxWidth}|${style.fontSize}|$overflow',
+          overflow,
+        );
+        if (!overflow) {
+          return Text(
+            widget.text,
+            style: style,
+            maxLines: 1,
+            textAlign: widget.textAlign,
+          );
+        }
+        return SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          child: Text(widget.text, style: style, maxLines: 1, softWrap: false),
+        );
+      },
+    );
+  }
+}
 
 /// Rebuilds whenever the pointer enters or leaves.
 /// Optimized: uses a ValueNotifier to avoid rebuilding parent widgets.
@@ -614,6 +760,116 @@ class _WavePainter extends CustomPainter {
       oldDelegate.inactive != inactive;
 }
 
+/// Sort dropdown used by Music/Playlists sections. [value] is the
+/// currently selected label; selection reports the option index.
+class SortButton extends StatelessWidget {
+  const SortButton({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onSelected,
+  });
+
+  final String value;
+  final List<String> options;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    return PopupMenuButton<int>(
+      tooltip: 'Sort by',
+      position: PopupMenuPosition.under,
+      onSelected: onSelected,
+      color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      itemBuilder: (context) => [
+        for (var i = 0; i < options.length; i++)
+          PopupMenuItem<int>(
+            value: i,
+            height: 42,
+            child: Row(
+              children: [
+                Icon(
+                  i == options.indexOf(value)
+                      ? Icons.check_rounded
+                      : Icons.sort_rounded,
+                  size: 17,
+                  color: i == options.indexOf(value)
+                      ? lark.brandContent
+                      : lark.contentSoft,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Sort by ${options[i].toLowerCase()}',
+                  style: TextStyle(fontSize: 12.5, color: lark.contentMain),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: lark.contentMain.withValues(alpha: 0.09)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.sort_rounded, size: 16, color: lark.contentSoft),
+            const SizedBox(width: 7),
+            Text(
+              value,
+              style: TextStyle(fontSize: 11.5, color: lark.contentSoft),
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 15,
+              color: lark.contentWeak,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A [Scrollbar] that owns its [ScrollController] and hands it to the
+/// scroll view built by [child], so the thumb is always paintable and
+/// draggable. (An implicit PrimaryScrollController never attaches to
+/// Silky scroll views, which left thumbs unpaintable once they became
+/// always-visible.)
+class ControlledScrollbar extends StatefulWidget {
+  const ControlledScrollbar({super.key, required this.child, this.thickness});
+
+  final Widget Function(ScrollController controller) child;
+  final double? thickness;
+
+  @override
+  State<ControlledScrollbar> createState() => _ControlledScrollbarState();
+}
+
+class _ControlledScrollbarState extends State<ControlledScrollbar> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scrollbar(
+      controller: _controller,
+      thickness: widget.thickness,
+      child: widget.child(_controller),
+    );
+  }
+}
+
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -621,6 +877,7 @@ class SectionHeader extends StatelessWidget {
     this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.trailing,
     this.padding = EdgeInsets.zero,
   });
 
@@ -628,6 +885,10 @@ class SectionHeader extends StatelessWidget {
   final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Optional control rendered at the right, before [actionLabel]
+  /// (used for the playlist-grid sort button).
+  final Widget? trailing;
   final EdgeInsets padding;
 
   @override
@@ -661,6 +922,7 @@ class SectionHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (trailing != null) ...[trailing!, const SizedBox(width: 6)],
           if (actionLabel != null)
             HoverBuilder(
               builder: (context, hovered) => InkWell(

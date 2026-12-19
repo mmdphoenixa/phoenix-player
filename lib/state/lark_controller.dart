@@ -41,10 +41,12 @@ class LarkController extends ChangeNotifier {
     // Engine completion is bound lazily via [bindAudioService] so tests can
     // construct LarkController before WidgetsFlutterBinding is initialized.
     // Restore equalizer state from settings so it survives restarts.
+    _restoreAppearance();
     _restoreEqFromSettings();
     _restoreSearchHistory();
     _restoreLiked();
     _restoreRecentlyPlayed();
+    _restoreSessionPending();
     _restoreUserPlaylists();
   }
 
@@ -66,6 +68,17 @@ class LarkController extends ChangeNotifier {
     bassBoost = s.bassBoost;
     virtualizer = s.virtualizer;
     eqPreset = s.eqPreset;
+  }
+
+  /// Restores accent + light/dark mode synchronously at construction so
+  /// the very first frame (including mini mode, which skips the splash)
+  /// already uses the persisted appearance instead of flashing the
+  /// defaults until _initializeServices runs.
+  void _restoreAppearance() {
+    final s = SettingsService.instance;
+    if (!s.initialized) return;
+    _accent = s.accent;
+    _themeMode = s.themeMode;
   }
 
   void _restoreSearchHistory() {
@@ -107,6 +120,63 @@ class LarkController extends ChangeNotifier {
     if (!_recentlyPlayedLoaded && _recentlyPlayedIds.isEmpty) return;
     _recentlyPlayedLoaded = true;
     SettingsService.instance.setRecentlyPlayedIds(_recentlyPlayedIds);
+  }
+
+  void _restoreSessionPending() {
+    if (!SettingsService.instance.initialized) return;
+    _sessionLoaded = true;
+    _pendingQueueIds = SettingsService.instance.lastQueueIds;
+    _pendingSongId = SettingsService.instance.lastSongId;
+    _pendingPositionMs = SettingsService.instance.lastPositionMs;
+  }
+
+  void _persistSession({bool throttled = false}) {
+    if (throttled) {
+      final now = DateTime.now();
+      if (_lastSessionSaveAt != null &&
+          now.difference(_lastSessionSaveAt!) < const Duration(seconds: 5)) {
+        return;
+      }
+      _lastSessionSaveAt = now;
+    }
+    if (!_sessionLoaded && _queue.isEmpty && current == null) return;
+    _sessionLoaded = true;
+    SettingsService.instance.setPlaybackSession(
+      queueIds: [for (final s in queue) s.id],
+      songId: current?.id,
+      positionMs: _position.inMilliseconds,
+    );
+  }
+
+  /// Restores the persisted session (paused at the saved position) once
+  /// the library makes the saved songs resolvable. No-op when playback
+  /// already started or nothing was saved.
+  void _maybeRestoreSession() {
+    if (_sessionRestored) return;
+    // Library not scanned yet (e.g. no folders at startup): retry after
+    // a later scan instead of consuming the restore.
+    if (allSongs.isEmpty && _pendingSongId != null) return;
+    _sessionRestored = true;
+    if (_queue.isNotEmpty || _pendingSongId == null || _playing) return;
+    final byId = {for (final s in allSongs) s.id: s};
+    final restoredQueue = [
+      for (final id in _pendingQueueIds)
+        if (byId[id] != null) byId[id]!,
+    ];
+    final idx = restoredQueue.indexWhere((s) => s.id == _pendingSongId);
+    if (idx < 0) return;
+    final song = restoredQueue[idx];
+    _queue = restoredQueue;
+    _setPlaybackOrderIdentity();
+    _index = idx;
+    _invalidateQueueView();
+    final saved = Duration(milliseconds: _pendingPositionMs);
+    _position = saved < song.duration ? saved : Duration.zero;
+    _playing = false;
+    _lastSleepLabel = null;
+    _queueDurationCache = null;
+    AudioService.instance.restoreAt(song, _position);
+    _syncUpNext();
   }
 
   /// How long to wait after the last filesystem event before rescanning.
@@ -275,6 +345,14 @@ class LarkController extends ChangeNotifier {
   List<String> _recentlyPlayedIds = [];
   bool _recentlyPlayedLoaded = false;
   List<Song>? _recentlyPlayedResolvedCache;
+
+  // --- Playback session (resume after restart) ---
+  List<String> _pendingQueueIds = [];
+  String? _pendingSongId;
+  int _pendingPositionMs = 0;
+  bool _sessionLoaded = false;
+  bool _sessionRestored = false;
+  DateTime? _lastSessionSaveAt;
   final Set<String> _liked = {};
   final Random _random = Random();
 
@@ -405,6 +483,7 @@ class LarkController extends ChangeNotifier {
     _index = _orderPositionOf(currentId);
     _invalidateQueueView();
     _syncUpNext();
+    _persistSession();
     notifyListeners();
   }
 
@@ -524,6 +603,7 @@ class LarkController extends ChangeNotifier {
     _index = _orderPositionOf(currentId);
     _invalidateQueueView();
     _syncUpNext();
+    _persistSession();
     notifyListeners();
   }
 
@@ -549,6 +629,7 @@ class LarkController extends ChangeNotifier {
     } else {
       _index = _orderPositionOf(currentId);
     }
+    _persistSession();
     _syncTickTimer();
     notifyListeners();
   }
@@ -559,6 +640,7 @@ class LarkController extends ChangeNotifier {
     if (_playing) {
       _playing = false;
       AudioService.instance.pause();
+      _persistSession();
     } else {
       if (_position >= duration) _position = Duration.zero;
       _playing = true;
@@ -639,6 +721,7 @@ class LarkController extends ChangeNotifier {
       // progress bar showed zero (and the fake clock hit the end early).
       _position = Duration.zero;
       AudioService.instance.seek(Duration.zero);
+      _persistSession();
       _notifyPositionListeners();
       notifyListeners();
       return;
@@ -651,6 +734,7 @@ class LarkController extends ChangeNotifier {
     _playing = true;
     _restoreEngineVolume();
     AudioService.instance.playSong(current!);
+    _persistSession();
     _syncTickTimer();
     notifyListeners();
   }
@@ -665,6 +749,13 @@ class LarkController extends ChangeNotifier {
     // Scrubbing fires this continuously, so a main notifyListeners() here
     // would rebuild the entire shell on every drag tick.
     _notifyPositionListeners();
+    // Persist the new position: immediately when paused (deliberate
+    // seeks), throttled while playing (scrubbing fires continuously).
+    if (_playing) {
+      _persistSession(throttled: true);
+    } else {
+      _persistSession();
+    }
   }
 
   void seekFraction(double fraction) {
@@ -744,6 +835,7 @@ class LarkController extends ChangeNotifier {
     _mostPlayedCache = null;
     _mostPlayedPlaylistCache = null;
     _smartPlaylistsCache = null;
+    _persistSession();
   }
 
   // Throttle position updates to 30fps (~33ms) instead of every 500ms
@@ -872,6 +964,7 @@ class LarkController extends ChangeNotifier {
         return;
       }
       positionDirty = true;
+      _persistSession(throttled: true);
       // Position updates go ONLY through position listeners, NOT notifyListeners
     }
 
@@ -1528,6 +1621,7 @@ class LarkController extends ChangeNotifier {
         });
     _localSongs = [for (final entry in decorated) entry.song];
     _invalidateLibraryCaches();
+    _maybeRestoreSession();
     _syncQueueWithLibrary();
     _isScanningLibrary = false;
     _syncLibraryWatcher();
@@ -1964,6 +2058,7 @@ class LarkController extends ChangeNotifier {
     _persistUserPlaylists();
     _persistLiked();
     _persistRecentlyPlayed();
+    _persistSession();
     _stopLibraryWatcher();
     _timer?.cancel();
     _eqVersion.dispose();

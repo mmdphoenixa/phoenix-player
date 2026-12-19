@@ -9,6 +9,7 @@ Future<void> initWindowManager({
   ui.Size size = const ui.Size(1280, 720),
   ui.Size minimumSize = const ui.Size(900, 560),
   Color backgroundColor = const Color(0xFF101613),
+  ui.Offset? position,
 }) async {
   await windowManager.ensureInitialized();
   WindowOptions windowOptions = WindowOptions(
@@ -26,6 +27,26 @@ Future<void> initWindowManager({
     windowButtonVisibility: false,
   );
   await windowManager.waitUntilReadyToShow(windowOptions, () async {
+    if (position != null) {
+      // Restore the saved top-left only when it lands on the primary
+      // display (window_manager 0.4 has no display enumeration; a
+      // position from an unplugged secondary monitor would strand the
+      // window off-screen — fall back to the centered default then).
+      try {
+        final view = ui.PlatformDispatcher.instance.views.first;
+        final screen = view.physicalSize / view.devicePixelRatio;
+        final onScreen =
+            position.dx > -1100 &&
+            position.dx < screen.width - 120 &&
+            position.dy >= 0 &&
+            position.dy < screen.height - 50;
+        if (onScreen) {
+          await windowManager.setPosition(position);
+        }
+      } catch (_) {
+        // Keep the centered default.
+      }
+    }
     await windowManager.show();
     await windowManager.focus();
   });
@@ -84,10 +105,64 @@ Future<void> setAlwaysOnTop(bool value) async {
 /// never reaches the edges — see flutter_window.cpp).
 Future<void> startWindowResize(String edge) async {
   try {
+    // A maximized window cannot be resized; the plugin's Undock would
+    // abruptly unmaximize mid-drag. Ignore edge handles while maximized.
+    if (await windowManager.isMaximized()) return;
     await windowManager.startResizing(ResizeEdge.values.byName(edge));
   } catch (_) {
-    // Best-effort (e.g. maximized window): nothing to do.
+    // Best-effort: nothing to do.
   }
+}
+
+/// Current window bounds, or null when unavailable (tests/web).
+Future<({double x, double y, double w, double h, bool maximized})?>
+getWindowBounds() async {
+  try {
+    final size = await windowManager.getSize();
+    final pos = await windowManager.getPosition();
+    final maximized = await windowManager.isMaximized();
+    return (
+      x: pos.dx,
+      y: pos.dy,
+      w: size.width,
+      h: size.height,
+      maximized: maximized,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Registers window move/resize/maximize callbacks (used to persist the
+/// last windowed bounds). Registration is app-lifetime; no removal.
+Future<void> installWindowStateHook({
+  required void Function() onResized,
+  required void Function() onMoved,
+  required void Function(bool maximized) onMaximizeChanged,
+}) async {
+  windowManager.addListener(
+    _WindowStateHook(onResized, onMoved, onMaximizeChanged),
+  );
+}
+
+class _WindowStateHook with WindowListener {
+  _WindowStateHook(this._onResized, this._onMoved, this._onMaximizeChanged);
+
+  final void Function() _onResized;
+  final void Function() _onMoved;
+  final void Function(bool maximized) _onMaximizeChanged;
+
+  @override
+  void onWindowResized() => _onResized();
+
+  @override
+  void onWindowMoved() => _onMoved();
+
+  @override
+  void onWindowMaximize() => _onMaximizeChanged(true);
+
+  @override
+  void onWindowUnmaximize() => _onMaximizeChanged(false);
 }
 
 Future<void> startWindowDrag() async {

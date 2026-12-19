@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart'
+    show MethodChannel, MissingPluginException;
 import 'package:just_audio/just_audio.dart';
 import 'package:audio_session/audio_session.dart';
 
@@ -53,6 +55,7 @@ class AudioService extends ChangeNotifier {
 
   bool _initialized = false;
   bool _disposed = false;
+  bool _engineUnavailable = false;
 
   // Current playback state
   Song? _currentSong;
@@ -229,6 +232,25 @@ class AudioService extends ChangeNotifier {
   }
 
   Future<void> _initInternal() async {
+    // Probe for the just_audio platform implementation up front. When
+    // it is absent (web/tests), just_audio's internal platform
+    // activation spawns futures nobody awaits, surfacing as uncaught
+    // async errors; detecting it here lets every entry point fall back
+    // to simulated playback without touching the engine at all.
+    // disposeAllPlayers is a no-op for a fresh service (no players
+    // exist yet) and the init memo keeps this to a single probe.
+    try {
+      await const MethodChannel('com.ryanheise.just_audio.methods')
+          .invokeMethod<dynamic>('disposeAllPlayers');
+    } on MissingPluginException {
+      _engineUnavailable = true;
+      _initialized = true;
+      return;
+    } catch (_) {
+      // Unexpected probe failure: continue normally; engine calls
+      // surface their own errors through the usual paths.
+    }
+
     // Audio session configuration is platform-specific (and unavailable on
     // Windows/web); the player itself must still initialize without it.
     try {
@@ -375,7 +397,7 @@ class AudioService extends ChangeNotifier {
     // file fall back to a silent simulated playback that advances progress
     // on a timer (keeps the UI interactions working on web/no-device).
     final filePath = song.filePath;
-    if (filePath != null && filePath.isNotEmpty) {
+    if (!_engineUnavailable && filePath != null && filePath.isNotEmpty) {
       Object? lastError;
       // One retry: switching tracks while the previous one is playing can
       // race the Windows MediaPlayer teardown, making the first load
@@ -475,6 +497,7 @@ class AudioService extends ChangeNotifier {
   void _schedulePreloadForCurrent() {
     _crossfadeWatchTimer?.cancel();
     _crossfadeWatchTimer = null;
+    if (_engineUnavailable) return;
     if (engineMode == PlaybackEngine.legacy) return;
     final next = _upNextSong;
     if (next != null && next.id != _currentSong?.id) {
@@ -503,7 +526,11 @@ class AudioService extends ChangeNotifier {
     if (song.id != _upNextSong?.id) return;
     _preloadPlayer ??= AudioPlayer();
     try {
-      await _preloadPlayer!.setFilePath(filePath);
+      // Uri.file percent-encodes non-ASCII path characters; the plugin's
+      // setFilePath conversion mishandles some of them (e.g. fullwidth
+      // '｜' in filenames) and the track then fails to load even though
+      // Media Foundation plays the file fine.
+      await _preloadPlayer!.setAudioSource(AudioSource.uri(Uri.file(filePath)));
       if (song.id != _upNextSong?.id || _disposed) return;
       _preloadedSong = song;
       await _preloadPlayer!.setVolume(
@@ -687,6 +714,37 @@ class AudioService extends ChangeNotifier {
   }
 
   /// Loads [filePath] on the active player and starts playback.
+  /// Loads [song] paused at [position] for session restore after an app
+  /// restart. Never starts audible playback; failures leave the
+  /// controller's restored state intact (a later manual play reloads
+  /// through the normal path).
+  Future<void> restoreAt(Song song, Duration position) async {
+    final generation = ++_playGeneration;
+    _fallbackTimer?.cancel();
+    _currentSong = song;
+    _usingFallback = false;
+    _completionReported = false;
+    _duration = song.duration;
+    _position = position;
+    _playing = false;
+    notifyListeners();
+    try {
+      if (!_initialized) await init();
+      if (generation != _playGeneration) return;
+      if (_engineUnavailable) return;
+      final filePath = song.filePath;
+      if (filePath == null || filePath.isEmpty) return;
+      await _player.setAudioSource(AudioSource.uri(Uri.file(filePath)));
+      if (generation != _playGeneration) return;
+      if (position > Duration.zero) await _player.seek(position);
+      await _player.pause();
+      if (generation != _playGeneration) return;
+      _schedulePreloadForCurrent();
+    } catch (e) {
+      debugPrint('restoreAt failed: $e');
+    }
+  }
+
   /// Returns false only when [generation] was superseded mid-load;
   /// throws when the engine fails to load/play the file.
   Future<bool> _loadAndPlayFile(String filePath, int generation) async {
@@ -703,7 +761,9 @@ class AudioService extends ChangeNotifier {
       // real error if the engine is unavailable.
     }
     if (generation != _playGeneration) return false;
-    await _player.setFilePath(filePath);
+    // See the preload load above: Uri.file escapes non-ASCII path
+    // characters that setFilePath's conversion breaks on Windows.
+    await _player.setAudioSource(AudioSource.uri(Uri.file(filePath)));
     if (generation != _playGeneration) return false;
     await _player.play();
     if (generation != _playGeneration) return false;

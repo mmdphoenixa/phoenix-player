@@ -1,14 +1,128 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:silky_scroll/silky_scroll.dart';
 
 import '../data/library.dart';
 import '../services/settings_service.dart';
+import '../services/update_service.dart';
 import '../state/lark_controller.dart';
 import '../theme/lark_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/lark_logo.dart';
 import '../services/library_scanner.dart';
+
+/// Manual update check (Settings → About): queries GitHub Releases,
+/// offers the newest Setup installer, then hands over to the wizard.
+Future<void> _checkForUpdates(
+  BuildContext context,
+  LarkController controller,
+) async {
+  UpdateInfo? info;
+  try {
+    info = await UpdateService.checkForUpdate(kAppVersion);
+  } catch (_) {
+    if (context.mounted) {
+      showLarkSnack(
+        context,
+        'Could not check for updates. Check your connection and try again.',
+        icon: Icons.cloud_off_rounded,
+      );
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  if (info == null) {
+    showLarkSnack(
+      context,
+      'Phoenix Player $kAppVersion is up to date.',
+      icon: Icons.check_circle_rounded,
+    );
+    return;
+  }
+  final update = info;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text('Version ${update.version} is available'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Text(
+            update.notes.isEmpty ? 'Bug fixes and improvements.' : update.notes,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Later'),
+        ),
+        LarkButton(
+          label: 'Download & install',
+          icon: Icons.download_rounded,
+          height: 38,
+          fontSize: 12.5,
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+
+  final progress = ValueNotifier<double?>(null);
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Downloading update'),
+        content: ValueListenableBuilder<double?>(
+          valueListenable: progress,
+          builder: (context, value, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LinearProgressIndicator(value: value),
+              const SizedBox(height: 12),
+              Text(
+                value == null
+                    ? 'Downloading Phoenix Player ${update.version}…'
+                    : 'Downloading… ${(value * 100).round()}%',
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  File file;
+  try {
+    file = await UpdateService.downloadUpdate(
+      update,
+      onProgress: (p) => progress.value = p,
+    );
+  } catch (_) {
+    progress.dispose();
+    if (context.mounted) {
+      Navigator.of(context).pop();
+      showLarkSnack(
+        context,
+        'Update download failed. Try again later.',
+        icon: Icons.error_outline_rounded,
+      );
+    }
+    return;
+  }
+  progress.dispose();
+  if (context.mounted) Navigator.of(context).pop();
+  await UpdateService.startInstaller(file);
+  await Future<void>.delayed(const Duration(milliseconds: 700));
+  controller.dispose();
+  exit(0);
+}
 
 /// Display name for a folder path: its last non-empty segment.
 String _folderLabel(String path) {
@@ -38,8 +152,9 @@ class SettingsScreen extends StatelessWidget {
     if (!active) return const SizedBox.shrink();
     final lark = context.lark;
 
-    return Scrollbar(
-      child: SilkySingleChildScrollView(
+    return ControlledScrollbar(
+      child: (scrollController) => SilkySingleChildScrollView(
+        controller: scrollController,
         silkyConfig: silkyScrollConfig,
         key: const PageStorageKey('settings-scroll'),
         padding: const EdgeInsets.fromLTRB(34, 28, 34, 40),
@@ -386,7 +501,7 @@ class SettingsScreen extends StatelessWidget {
                 _AboutCard(controller: controller),
                 const SizedBox(height: 14),
                 Text(
-                  'Phoenix Player for Windows · version 1.1.0',
+                  'Phoenix Player for Windows · version $kAppVersion',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10, color: lark.contentWeak),
                 ),
@@ -1290,7 +1405,7 @@ class _AboutCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Version 1.1.0 · Windows x64',
+                    'Version $kAppVersion · Windows x64',
                     style: TextStyle(fontSize: 10, color: lark.contentWeak),
                   ),
                 ],
@@ -1301,6 +1416,16 @@ class _AboutCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              LarkButton(
+                label: 'Check for updates',
+                icon: Icons.system_update_rounded,
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                fontSize: 11.5,
+                style: LarkButtonStyle.tonal,
+                onPressed: () =>
+                    unawaited(_checkForUpdates(context, controller)),
+              ),
               LarkButton(
                 label: 'Keyboard shortcuts',
                 icon: Icons.keyboard_rounded,
@@ -1319,7 +1444,7 @@ class _AboutCard extends StatelessWidget {
                 onPressed: () => showLicensePage(
                   context: context,
                   applicationName: 'Phoenix Player for Windows',
-                  applicationVersion: '1.1.0',
+                  applicationVersion: kAppVersion,
                   applicationIcon: const Padding(
                     padding: EdgeInsets.all(8),
                     child: LarkBird(size: 42),

@@ -171,7 +171,7 @@ class LarkSidebar extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: Text(
-                      'Phoenix Player · 1.1.0',
+                      'Phoenix Player · $kAppVersion',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 9.5,
@@ -187,10 +187,10 @@ class LarkSidebar extends StatelessWidget {
             if (tall) {
               return SizedBox(height: available, child: column);
             }
-            return Scrollbar(
+            return ControlledScrollbar(
               thickness: 4,
-              radius: const Radius.circular(8),
-              child: SilkySingleChildScrollView(
+              child: (scrollController) => SilkySingleChildScrollView(
+                controller: scrollController,
                 silkyScrollDuration: silkyScrollConfig.silkyScrollDuration,
                 animationCurve: silkyScrollConfig.animationCurve,
                 enableStretchEffect: false,

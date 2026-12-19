@@ -1,10 +1,10 @@
 ; Phoenix Player installer (Inno Setup 6)
 ; Build: flutter build windows --release, then
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\PhoenixPlayer.iss
-; Output: dist\PhoenixPlayer-Setup-1.1.0.exe
+; Output: dist\PhoenixPlayer-Setup-1.2.0.exe
 
 #define MyAppName "Phoenix Player"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "Phoenix Player"
 #define MyAppExeName "PhoenixPlayer.exe"
 
@@ -18,7 +18,7 @@ DefaultGroupName=Phoenix Player
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=PhoenixPlayer-Setup-1.1.0
+OutputBaseFilename=PhoenixPlayer-Setup-1.2.0
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2

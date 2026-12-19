@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Accent themes shipped with Lark Player.
-enum LarkAccent { green, blue, orange, pink, purple }
+enum LarkAccent { green, blue, orange, pink, purple, black }
 
 extension LarkAccentX on LarkAccent {
   String get label => switch (this) {
@@ -10,6 +10,7 @@ extension LarkAccentX on LarkAccent {
     LarkAccent.orange => 'Orange',
     LarkAccent.pink => 'Pink',
     LarkAccent.purple => 'Purple',
+    LarkAccent.black => 'Black',
   };
 }
 
@@ -177,6 +178,18 @@ class LarkPalette {
       contentWeak: Color(0x5CFBF0F9),
       isDark: true,
     ),
+    LarkAccent.black: LarkPalette(
+      bgMain: Color(0xFF0B0B0E),
+      bgOverlay: Color(0xFF16161B),
+      bgOverlayTop: Color(0xFF1F1F27),
+      brandBg: Color(0xFF1A1A21),
+      brandContent: Color(0xFFE8E8EE),
+      brandMain: Color(0xFFF2F2F6),
+      contentMain: Color(0xFFF4F4F6),
+      contentSoft: Color(0x99F4F4F6),
+      contentWeak: Color(0x5CF4F4F6),
+      isDark: true,
+    ),
   };
 
   static const Map<LarkAccent, LarkPalette> light = {
@@ -238,6 +251,18 @@ class LarkPalette {
       contentMain: Color(0xFF250420),
       contentSoft: Color(0x99250420),
       contentWeak: Color(0x5C250420),
+      isDark: false,
+    ),
+    LarkAccent.black: LarkPalette(
+      bgMain: Color(0xFFEDEDEF),
+      bgOverlay: Color(0xFFF8F8FA),
+      bgOverlayTop: Color(0xFFDBDBE1),
+      brandBg: Color(0xFFD9D9DF),
+      brandContent: Color(0xFF2B2B33),
+      brandMain: Color(0xFF141419),
+      contentMain: Color(0xFF111116),
+      contentSoft: Color(0x99111116),
+      contentWeak: Color(0x5C111116),
       isDark: false,
     ),
   };
@@ -306,6 +331,9 @@ extension LarkContextX on BuildContext {
 
 const String kUiFont = 'Segoe UI';
 const String kDisplayFont = 'TiltWarp';
+
+/// Running app version (keep in sync with pubspec.yaml on release).
+const String kAppVersion = '1.2.0';
 
 ThemeData buildLarkTheme(LarkPalette palette, LarkAccent accent) {
   final colors = LarkColors(palette: palette, accent: accent);
@@ -458,12 +486,13 @@ ThemeData buildLarkTheme(LarkPalette palette, LarkAccent accent) {
     ),
     iconTheme: IconThemeData(color: palette.contentMain, size: 22),
     scrollbarTheme: ScrollbarThemeData(
-      thickness: const WidgetStatePropertyAll(6),
+      thickness: const WidgetStatePropertyAll(8),
       radius: const Radius.circular(8),
       thumbColor: WidgetStatePropertyAll(
-        palette.contentMain.withValues(alpha: 0.16),
+        palette.contentMain.withValues(alpha: 0.28),
       ),
-      thumbVisibility: const WidgetStatePropertyAll(false),
+      // Always visible + draggable (users expect to grab the thumb).
+      thumbVisibility: const WidgetStatePropertyAll(true),
       crossAxisMargin: 2,
       mainAxisMargin: 6,
     ),

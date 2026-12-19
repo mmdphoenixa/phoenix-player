@@ -6,6 +6,16 @@ Future<void> initWindowManager({
   ui.Size size = const ui.Size(1280, 720),
   ui.Size minimumSize = const ui.Size(900, 560),
   ui.Color backgroundColor = const ui.Color(0xFF101613),
+  ui.Offset? position,
+}) async {}
+
+Future<({double x, double y, double w, double h, bool maximized})?>
+getWindowBounds() async => null;
+
+Future<void> installWindowStateHook({
+  required void Function() onResized,
+  required void Function() onMoved,
+  required void Function(bool maximized) onMaximizeChanged,
 }) async {}
 
 Future<void> setWindowBackgroundColor(ui.Color color) async {}

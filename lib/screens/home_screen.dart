@@ -37,8 +37,9 @@ class HomeScreen extends StatelessWidget {
         ? 'Good afternoon'
         : 'Good evening';
 
-    return Scrollbar(
-      child: SilkySingleChildScrollView(
+    return ControlledScrollbar(
+      child: (scrollController) => SilkySingleChildScrollView(
+        controller: scrollController,
         silkyConfig: silkyScrollConfig,
         key: const PageStorageKey('home-scroll'),
         padding: const EdgeInsets.fromLTRB(34, 28, 34, 36),
@@ -715,14 +716,15 @@ class _AlbumShelf extends StatelessWidget {
           album: albums[index],
           controller: controller,
           size: 164,
-          // Opening the album detail (Music tab) instead of instant play,
-          // consistent with the Music screen.
+          // Tapping plays the recently played song this tile is anchored
+          // on (with its album as queue) instead of opening an album.
           onTap: () {
-            controller.openCollection(
-              'album',
-              '${albums[index].artist}\t${albums[index].title}',
+            final album = albums[index];
+            final anchor = controller.recentlyPlayed.firstWhere(
+              (s) => s.album == album.title && s.artist == album.artist,
+              orElse: () => album.songs.first,
             );
-            controller.goTo(1);
+            controller.playSong(anchor, queue: album.songs);
           },
         ),
       ),

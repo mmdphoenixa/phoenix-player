@@ -297,10 +297,8 @@ class _NowPlayingInfo extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    MarqueeText(
+                      text: song.title,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -311,10 +309,8 @@ class _NowPlayingInfo extends StatelessWidget {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            controller.playbackError ?? song.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: MarqueeText(
+                            text: controller.playbackError ?? song.artist,
                             style: TextStyle(
                               fontSize: 11.5,
                               color: controller.playbackError != null

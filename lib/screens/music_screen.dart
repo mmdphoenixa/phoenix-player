@@ -3,11 +3,16 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:silky_scroll/silky_scroll.dart';
 
 import '../data/library.dart';
+import '../services/settings_service.dart';
 import '../state/lark_controller.dart';
 import '../theme/lark_theme.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
+
+const _albumSortOptions = ['Title', 'Artist', 'Newest', 'Most songs'];
+const _artistSortOptions = ['Name', 'Most songs', 'Most albums'];
+const _folderSortOptions = ['Name', 'Most songs', 'Path'];
 
 class MusicScreen extends StatefulWidget {
   const MusicScreen({super.key, required this.controller, this.active = true});
@@ -25,10 +30,40 @@ class MusicScreen extends StatefulWidget {
 
 class _MusicScreenState extends State<MusicScreen> {
   int _tab = 0;
-  int _sort = 0;
+
+  // Per-section sort selections, restored from settings so each section
+  // (tab and each detail kind) remembers its own last-used order.
+  late int _sortSongs;
+  late int _sortAlbums;
+  late int _sortArtists;
+  late int _sortFolders;
+  late int _sortAlbumDetail;
+  late int _sortArtistDetail;
+  late int _sortFolderDetail;
 
   static const _tabs = ['Songs', 'Albums', 'Artists', 'Folders'];
-  static const _sorts = ['Title', 'Artist', 'Album', 'Duration', 'Date Added'];
+
+  @override
+  void initState() {
+    super.initState();
+    final settings = SettingsService.instance;
+    int restored(String section, int count) {
+      final v = settings.sortFor(section);
+      return v >= 0 && v < count ? v : 0;
+    }
+
+    _sortSongs = restored('songs', kSongSortOptions.length);
+    _sortAlbums = restored('albums', _albumSortOptions.length);
+    _sortArtists = restored('artists', _artistSortOptions.length);
+    _sortFolders = restored('folders', _folderSortOptions.length);
+    _sortAlbumDetail = restored('album_detail', kSongSortOptions.length);
+    _sortArtistDetail = restored('artist_detail', kSongSortOptions.length);
+    _sortFolderDetail = restored('folder_detail', kSongSortOptions.length);
+  }
+
+  void _saveSort(String section, int index) {
+    SettingsService.instance.setSortFor(section, index);
+  }
 
   LarkController get controller => widget.controller;
 
@@ -43,32 +78,108 @@ class _MusicScreenState extends State<MusicScreen> {
     final source = controller.allSongs;
     final cached = _sortedCache;
     if (cached != null &&
-        _sortedCacheSort == _sort &&
+        _sortedCacheSort == _sortSongs &&
         identical(_sortedCacheSource, source)) {
       return cached;
     }
-    final songs = List.of(source);
-    switch (_sort) {
+    final sorted = sortSongsBy(source, _sortSongs);
+    _sortedCacheSort = _sortSongs;
+    _sortedCacheSource = source;
+    return _sortedCache = sorted;
+  }
+
+  List<Album>? _sortedAlbumsCache;
+  int _sortedAlbumsCacheSort = -1;
+  List<Album>? _sortedAlbumsSource;
+
+  List<Album> get _sortedAlbums {
+    final source = controller.allAlbums;
+    final cached = _sortedAlbumsCache;
+    if (cached != null &&
+        _sortedAlbumsCacheSort == _sortAlbums &&
+        identical(_sortedAlbumsSource, source)) {
+      return cached;
+    }
+    final albums = List.of(source);
+    switch (_sortAlbums) {
       case 1:
-        songs.sort((a, b) => a.artist.compareTo(b.artist));
+        albums.sort((a, b) {
+          final byArtist = a.artist.compareTo(b.artist);
+          return byArtist != 0 ? byArtist : a.title.compareTo(b.title);
+        });
       case 2:
-        songs.sort((a, b) => a.album.compareTo(b.album));
+        albums.sort((a, b) {
+          final byYear = b.year.compareTo(a.year);
+          return byYear != 0 ? byYear : a.title.compareTo(b.title);
+        });
       case 3:
-        songs.sort((a, b) => a.duration.compareTo(b.duration));
-      case 4:
-        // "Date Added": newest scanned file (modified time) first.
-        songs.sort((a, b) {
-          final byDate = (b.addedAt ?? DateTime(0)).compareTo(
-            a.addedAt ?? DateTime(0),
-          );
-          return byDate != 0 ? byDate : a.title.compareTo(b.title);
+        albums.sort((a, b) {
+          final byCount = b.songs.length.compareTo(a.songs.length);
+          return byCount != 0 ? byCount : a.title.compareTo(b.title);
         });
       default:
-        songs.sort((a, b) => a.title.compareTo(b.title));
+        albums.sort((a, b) => a.title.compareTo(b.title));
     }
-    _sortedCacheSort = _sort;
-    _sortedCacheSource = source;
-    return _sortedCache = List.unmodifiable(songs);
+    _sortedAlbumsCacheSort = _sortAlbums;
+    _sortedAlbumsSource = source;
+    return _sortedAlbumsCache = List.unmodifiable(albums);
+  }
+
+  List<Artist>? _sortedArtistsCache;
+  int _sortedArtistsCacheSort = -1;
+  List<Artist>? _sortedArtistsSource;
+
+  List<Artist> get _sortedArtists {
+    final source = controller.allArtists;
+    final cached = _sortedArtistsCache;
+    if (cached != null &&
+        _sortedArtistsCacheSort == _sortArtists &&
+        identical(_sortedArtistsSource, source)) {
+      return cached;
+    }
+    final artists = List.of(source);
+    switch (_sortArtists) {
+      case 1:
+        artists.sort((a, b) {
+          final bySongs = b.songs.length.compareTo(a.songs.length);
+          return bySongs != 0 ? bySongs : a.name.compareTo(b.name);
+        });
+      case 2:
+        final albumCounts = {
+          for (final a in artists)
+            a.name: a.songs.map((s) => s.album).toSet().length,
+        };
+        artists.sort((a, b) {
+          final byAlbums = (albumCounts[b.name] ?? 0).compareTo(
+            albumCounts[a.name] ?? 0,
+          );
+          return byAlbums != 0 ? byAlbums : a.name.compareTo(b.name);
+        });
+      default:
+        artists.sort((a, b) => a.name.compareTo(b.name));
+    }
+    _sortedArtistsCacheSort = _sortArtists;
+    _sortedArtistsSource = source;
+    return _sortedArtistsCache = List.unmodifiable(artists);
+  }
+
+  List<({String name, String path, int count, IconData icon, List<Song> songs})>
+  _sortedFolders(
+    List<
+      ({String name, String path, int count, IconData icon, List<Song> songs})
+    >
+    entries,
+  ) {
+    final sorted = List.of(entries);
+    switch (_sortFolders) {
+      case 1:
+        sorted.sort((a, b) => b.count.compareTo(a.count));
+      case 2:
+        sorted.sort((a, b) => a.path.compareTo(b.path));
+      default:
+        sorted.sort((a, b) => a.name.compareTo(b.name));
+    }
+    return sorted;
   }
 
   ({String name, String path, int count, IconData icon, List<Song> songs})
@@ -139,11 +250,12 @@ class _MusicScreenState extends State<MusicScreen> {
       case 'album':
         for (final album in albums) {
           if ('${album.artist}\t${album.title}' == opened.key) {
+            final sorted = sortSongsBy(album.songs, _sortAlbumDetail);
             final playlist = Playlist(
               id: album.title,
               title: album.title,
               description: '',
-              songs: album.songs,
+              songs: sorted,
             );
             return _CollectionDetail(
               controller: controller,
@@ -154,12 +266,17 @@ class _MusicScreenState extends State<MusicScreen> {
                 spec: album.art,
                 borderRadius: BorderRadius.circular(24),
               ),
-              songs: album.songs,
+              songs: sorted,
               backLabel: 'Albums',
               onBack: controller.closeCollection,
               onPlay: () => controller.playPlaylist(playlist),
               onShuffle: () =>
                   controller.playPlaylist(playlist, shuffled: true),
+              sortLabel: kSongSortOptions[_sortAlbumDetail],
+              onSortSelected: (i) {
+                setState(() => _sortAlbumDetail = i);
+                _saveSort('album_detail', i);
+              },
             );
           }
         }
@@ -167,11 +284,12 @@ class _MusicScreenState extends State<MusicScreen> {
       case 'artist':
         for (final artist in artists) {
           if (artist.name == opened.key) {
+            final sorted = sortSongsBy(artist.songs, _sortArtistDetail);
             final playlist = Playlist(
               id: artist.name,
               title: artist.name,
               description: '',
-              songs: artist.songs,
+              songs: sorted,
             );
             return _CollectionDetail(
               controller: controller,
@@ -182,12 +300,17 @@ class _MusicScreenState extends State<MusicScreen> {
                 spec: artist.art,
                 borderRadius: BorderRadius.circular(999),
               ),
-              songs: artist.songs,
+              songs: sorted,
               backLabel: 'Artists',
               onBack: controller.closeCollection,
               onPlay: () => controller.playPlaylist(playlist),
               onShuffle: () =>
                   controller.playPlaylist(playlist, shuffled: true),
+              sortLabel: kSongSortOptions[_sortArtistDetail],
+              onSortSelected: (i) {
+                setState(() => _sortArtistDetail = i);
+                _saveSort('artist_detail', i);
+              },
             );
           }
         }
@@ -195,11 +318,12 @@ class _MusicScreenState extends State<MusicScreen> {
       case 'folder':
         for (final entry in folderEntries) {
           if (entry.path == opened.key) {
+            final sorted = sortSongsBy(entry.songs, _sortFolderDetail);
             final playlist = Playlist(
               id: entry.name,
               title: entry.name,
               description: '',
-              songs: entry.songs,
+              songs: sorted,
             );
             return _CollectionDetail(
               controller: controller,
@@ -207,12 +331,17 @@ class _MusicScreenState extends State<MusicScreen> {
               title: entry.name,
               description: entry.path,
               cover: _FolderCover(icon: entry.icon),
-              songs: entry.songs,
+              songs: sorted,
               backLabel: 'Folders',
               onBack: controller.closeCollection,
               onPlay: () => controller.playPlaylist(playlist),
               onShuffle: () =>
                   controller.playPlaylist(playlist, shuffled: true),
+              sortLabel: kSongSortOptions[_sortFolderDetail],
+              onSortSelected: (i) {
+                setState(() => _sortFolderDetail = i);
+                _saveSort('folder_detail', i);
+              },
             );
           }
         }
@@ -297,10 +426,46 @@ class _MusicScreenState extends State<MusicScreen> {
                   onTap: () => setState(() => _tab = i),
                 ),
             ];
-            final sortButton = _SortButton(
-              value: _sorts[_sort],
-              onSelected: (index) => setState(() => _sort = index),
-              options: _sorts,
+            // The header sort control always edits the ACTIVE tab's own
+            // sort preference (each section remembers independently).
+            final (sortOptions, sortValue, onSortPick) = switch (_tab) {
+              1 => (
+                _albumSortOptions,
+                _sortAlbums,
+                (int i) {
+                  setState(() => _sortAlbums = i);
+                  _saveSort('albums', i);
+                },
+              ),
+              2 => (
+                _artistSortOptions,
+                _sortArtists,
+                (int i) {
+                  setState(() => _sortArtists = i);
+                  _saveSort('artists', i);
+                },
+              ),
+              3 => (
+                _folderSortOptions,
+                _sortFolders,
+                (int i) {
+                  setState(() => _sortFolders = i);
+                  _saveSort('folders', i);
+                },
+              ),
+              _ => (
+                kSongSortOptions,
+                _sortSongs,
+                (int i) {
+                  setState(() => _sortSongs = i);
+                  _saveSort('songs', i);
+                },
+              ),
+            };
+            final sortButton = SortButton(
+              value: sortOptions[sortValue.clamp(0, sortOptions.length - 1)],
+              options: sortOptions,
+              onSelected: onSortPick,
             );
             // Below ~620px the fixed tab cluster + sort button no longer
             // fit on one line (large counts widen the buttons); stack the
@@ -335,8 +500,9 @@ class _MusicScreenState extends State<MusicScreen> {
 
     // Lazy slivers: only visible rows/cards are built, instead of building
     // the entire library up-front (shrinkWrap inside a scroll view).
-    return Scrollbar(
-      child: SilkyCustomScrollView(
+    return ControlledScrollbar(
+      child: (scrollController) => SilkyCustomScrollView(
+        controller: scrollController,
         silkyConfig: silkyScrollConfig,
         key: const PageStorageKey('music-scroll'),
         // Pre-build rows/cards ahead of the viewport so fast scrolling
@@ -367,13 +533,12 @@ class _MusicScreenState extends State<MusicScreen> {
                     key: const ValueKey('songs'),
                     controller: controller,
                     songs: sortedSongs,
-                    sortLabel: _sorts[_sort],
-                    onSort: () => _showSortMenu(context),
+                    sortLabel: kSongSortOptions[_sortSongs],
                   ),
                   1 => _AlbumsTab(
                     key: const ValueKey('albums'),
                     controller: controller,
-                    albums: albums,
+                    albums: _sortedAlbums,
                     onOpen: (album) => controller.openCollection(
                       'album',
                       '${album.artist}\t${album.title}',
@@ -382,7 +547,7 @@ class _MusicScreenState extends State<MusicScreen> {
                   2 => _ArtistsTab(
                     key: const ValueKey('artists'),
                     controller: controller,
-                    artists: artists,
+                    artists: _sortedArtists,
                     onOpen: (artist) =>
                         controller.openCollection('artist', artist.name),
                   ),
@@ -390,7 +555,7 @@ class _MusicScreenState extends State<MusicScreen> {
                     child: _FoldersTab(
                       key: const ValueKey('folders'),
                       controller: controller,
-                      folders: folderEntries,
+                      folders: _sortedFolders(folderEntries),
                       onOpenFolder: (path) =>
                           controller.openCollection('folder', path),
                     ),
@@ -402,38 +567,6 @@ class _MusicScreenState extends State<MusicScreen> {
         ],
       ),
     );
-  }
-
-  Future<void> _showSortMenu(BuildContext context) async {
-    final lark = context.lark;
-    final selected = await showMenu<int>(
-      context: context,
-      position: RelativeRect.fromLTRB(1000, 220, 36, 0),
-      color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      items: [
-        for (var i = 0; i < _sorts.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            height: 42,
-            child: Row(
-              children: [
-                Icon(
-                  i == _sort ? Icons.check_rounded : Icons.sort_rounded,
-                  size: 17,
-                  color: i == _sort ? lark.brandContent : lark.contentSoft,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'Sort by ${_sorts[i].toLowerCase()}',
-                  style: TextStyle(fontSize: 12.5, color: lark.contentMain),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-    if (selected != null) setState(() => _sort = selected);
   }
 }
 
@@ -495,79 +628,6 @@ class _TabButton extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SortButton extends StatelessWidget {
-  const _SortButton({
-    required this.value,
-    required this.options,
-    required this.onSelected,
-  });
-
-  final String value;
-  final List<String> options;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final lark = context.lark;
-    return PopupMenuButton<int>(
-      tooltip: 'Sort by',
-      position: PopupMenuPosition.under,
-      onSelected: onSelected,
-      color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      itemBuilder: (context) => [
-        for (var i = 0; i < options.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            height: 42,
-            child: Row(
-              children: [
-                Icon(
-                  i == options.indexOf(value)
-                      ? Icons.check_rounded
-                      : Icons.sort_rounded,
-                  size: 17,
-                  color: i == options.indexOf(value)
-                      ? lark.brandContent
-                      : lark.contentSoft,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'Sort by ${options[i].toLowerCase()}',
-                  style: TextStyle(fontSize: 12.5, color: lark.contentMain),
-                ),
-              ],
-            ),
-          ),
-      ],
-      child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: lark.contentMain.withValues(alpha: 0.09)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.sort_rounded, size: 16, color: lark.contentSoft),
-            const SizedBox(width: 7),
-            Text(
-              value,
-              style: TextStyle(fontSize: 11.5, color: lark.contentSoft),
-            ),
-            const SizedBox(width: 6),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 15,
-              color: lark.contentWeak,
-            ),
-          ],
         ),
       ),
     );
@@ -640,13 +700,11 @@ class _SongsTab extends StatelessWidget {
     required this.controller,
     required this.songs,
     required this.sortLabel,
-    required this.onSort,
   });
 
   final LarkController controller;
   final List<Song> songs;
   final String sortLabel;
-  final VoidCallback onSort;
 
   @override
   Widget build(BuildContext context) {
@@ -1066,6 +1124,8 @@ class _CollectionDetail extends StatelessWidget {
     required this.onBack,
     required this.onPlay,
     required this.onShuffle,
+    this.sortLabel,
+    this.onSortSelected,
   });
 
   final LarkController controller;
@@ -1078,6 +1138,11 @@ class _CollectionDetail extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onPlay;
   final VoidCallback onShuffle;
+
+  /// When non-null, a sort button for this detail's own remembered
+  /// song order is shown in the actions row.
+  final String? sortLabel;
+  final ValueChanged<int>? onSortSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -1135,8 +1200,9 @@ class _CollectionDetail extends StatelessWidget {
       ],
     );
 
-    return Scrollbar(
-      child: SilkyCustomScrollView(
+    return ControlledScrollbar(
+      child: (scrollController) => SilkyCustomScrollView(
+        controller: scrollController,
         silkyConfig: silkyScrollConfig,
         key: PageStorageKey('collection-$eyebrow-$title'),
         scrollCacheExtent: const ScrollCacheExtent.pixels(600),
@@ -1214,6 +1280,14 @@ class _CollectionDetail extends StatelessWidget {
                             onPressed: songs.isEmpty ? null : onShuffle,
                           ),
                           const Spacer(),
+                          if (sortLabel != null && onSortSelected != null) ...[
+                            SortButton(
+                              value: sortLabel!,
+                              options: kSongSortOptions,
+                              onSelected: onSortSelected!,
+                            ),
+                            const SizedBox(width: 12),
+                          ],
                           Text(
                             formatLongDuration(total),
                             style: TextStyle(
