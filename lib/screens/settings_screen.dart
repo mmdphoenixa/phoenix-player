@@ -1045,8 +1045,11 @@ class _GradientSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lark = context.lark;
+    // Ambient has no fixed palette (it follows the cover): preview it
+    // with the deep chrome tones instead of brand colors, which render
+    // near-white under the black accent in dark mode.
     final colors = preset.colors.isEmpty
-        ? [lark.brandContent, lark.brandMain]
+        ? [lark.bgOverlayTop, lark.brandBg]
         : preset.colors;
     return HoverBuilder(
       builder: (context, hovered) => InkWell(
@@ -1081,10 +1084,14 @@ class _GradientSwatch extends StatelessWidget {
                   ),
                 ),
                 child: selected
-                    ? const Icon(
+                    ? Icon(
                         Icons.check_rounded,
                         size: 12,
-                        color: Colors.white,
+                        // Pale ambient preview in light mode needs a
+                        // dark check; dark preset gradients keep white.
+                        color: preset.colors.isEmpty && !lark.isDark
+                            ? lark.bgMain
+                            : Colors.white,
                       )
                     : null,
               ),

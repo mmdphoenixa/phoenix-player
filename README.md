@@ -57,16 +57,21 @@
 
 ## ⬇️ Download
 
-**[⬇️ Download Phoenix Player 1.0.0 from Releases](https://github.com/mmdphoenixa/phoenix-player/releases/latest)**
+**[⬇️ Download Phoenix Player 1.2.0 from Releases](https://github.com/mmdphoenixa/phoenix-player/releases/latest)**
 
 | File | What it is |
 |---|---|
-| `PhoenixPlayer-Setup-1.0.0.exe` | **Installer** — installs to your user profile, Start-menu + optional desktop shortcuts, proper uninstaller. Recommended for most people. |
+| `PhoenixPlayer-Setup-1.2.0.exe` | **Installer** — installs to your user profile, Start-menu + optional desktop shortcuts, proper uninstaller. Recommended for most people. |
 | `PhoenixPlayer-Portable.zip` | **Portable** — unzip anywhere and run `PhoenixPlayer.exe`. No installation, nothing written outside its folder (except settings). |
 
 > Windows 10/11 (64-bit) required. No account, no network, no telemetry.
 > Because the app is not code-signed yet, Windows SmartScreen may show a
 > “publisher unknown” prompt — choose **More info → Run anyway**.
+>
+> **Updating:** in the app, go to **Settings → About → Check for updates**.
+> It downloads the newest Setup from GitHub Releases and runs the installer
+> wizard over your current install — playlists, favorites and history are
+> preserved.
 
 ---
 
@@ -76,6 +81,7 @@
 - Scan your own folders (MP3, FLAC, WAV, OGG, M4A, AAC, Opus…) — tags, durations and cover art are read **locally**; nothing is uploaded.
 - Rescans are incremental (path + size + mtime), with a persistent on-disk metadata cache, so restarts and folder-watcher refreshes are fast. Tag parsing runs in a worker isolate and never blocks the UI.
 - Albums, Artists and Folders open a detail view (Play all / Shuffle / track list) instead of playing instantly; hover buttons still play directly.
+- **Every section remembers its own sort order** — Songs, Albums, Artists and Folders tabs, each detail view, the playlists page and playlist details each keep their last-used sorting across restarts.
 
 ### ▶️ Playback
 - Play/pause, next/previous (deterministic in shuffle order — Previous always returns to the song you actually heard), repeat off/all/one, seek, volume + mute.
@@ -84,7 +90,9 @@
   - **Gapless** — the next track is preloaded into a second player and swapped in with no gap.
   - **Crossfade** — tracks fade into each other over 1–12 seconds.
 - **System media keys** — `Fn+F7` play/pause, `Fn+F8` next, `Fn+F9` previous (plus dedicated media keys) while the app window is focused.
-- Synced **lyrics**: `.lrc` sidecars next to your audio files, smooth highlight + auto-scroll, tap a line to seek. The built-in editor supports paste, importing an `.lrc` file, inserting a timestamp at the current playback position, and deleting lyrics.
+- **Resume playback** — reopening the app restores your last queue, track and exact position (paused, ready to press play). The Recently played shelf/panel remembers your last 20 tracks across restarts.
+- Long track titles **marquee-scroll** in the full and mini players instead of truncating.
+- Synced **lyrics**: `.lrc` sidecars next to your audio files, smooth highlight + auto-scroll, tap a line to seek. The built-in editor supports paste, importing an `.lrc` file, inserting a timestamp at the current playback position, and deleting lyrics. You can also search the community [phoenix-lyrics](https://github.com/mmdphoenixa/phoenix-lyrics) repository from the lyrics panel and install a match with one click.
 - **Sleep timer**: pause after 5–60 minutes (with a volume fade-out in the last 5 seconds) or at the end of the current track.
 
 ### 📋 Playlists
@@ -95,7 +103,7 @@
 - Debounced live search over songs, albums, artists and playlists with a cached index; recent searches are remembered and clearable.
 
 ### 🎨 Appearance
-- Dark/light themes with five accent palettes.
+- Dark/light themes with six accent palettes (including Black). In dark mode the sidebar and title bar follow the accent color.
 - **Player background**: ambient gradient from the cover, a preset gradient, or a flat solid colour.
 - **Mini mode**: a compact always-on-top player (`Esc` to expand) — toggle it from the title-bar button, the bottom bar, or `Esc`.
 
@@ -103,6 +111,8 @@
 - Lazy virtualized lists (only visible rows are built), cached artwork decoding, no ripple/animation overhead in lists, and inactive pages are not built at all.
 - Smooth mouse-wheel/trackpad scrolling everywhere via [silky_scroll](https://pub.dev/packages/silky_scroll).
 - Shutdown is clean and fast (~0.5s); crashes are logged to `%TEMP%\phoenix_player\crash.log` (the app never auto-restarts or spawns helper processes).
+- The window is completely frameless (edge-to-edge content, square corners) with smooth resizing from every edge/corner — and it remembers its last size, position and maximized state.
+- Scrollbars on every list are always visible and draggable.
 
 ### 🎛️ Equalizer — honest note
 Six bands, bass, presets, bass boost and virtualiser are fully editable and persisted. The Windows audio engine in Flutter (`just_audio`) does not expose EQ processing yet, so settings are saved for when engine support lands — the UI says so rather than pretending otherwise.
@@ -151,7 +161,7 @@ The release output lands in `build\windows\x64\runner\Release\` (`PhoenixPlayer.
 
 ```powershell
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\PhoenixPlayer.iss
-# -> dist\PhoenixPlayer-Setup-1.0.0.exe
+# -> dist\PhoenixPlayer-Setup-1.2.0.exe
 ```
 
 CI (`.github/workflows/flutter.yml`) runs `flutter analyze` + `flutter test` on every push and pull request.
