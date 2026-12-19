@@ -557,7 +557,7 @@ class _MiniPlayButton extends StatelessWidget {
                 ? Icons.pause_rounded
                 : Icons.play_arrow_rounded,
             size: 23,
-            color: lark.isDark ? const Color(0xFF062417) : Colors.white,
+            color: lark.isDark ? lark.bgMain : Colors.white,
           ),
         ),
       ),

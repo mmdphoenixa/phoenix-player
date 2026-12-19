@@ -337,7 +337,7 @@ class LarkButton extends StatelessWidget {
 
     switch (style) {
       case LarkButtonStyle.filled:
-        foreground = lark.isDark ? const Color(0xFF072417) : Colors.white;
+        foreground = lark.isDark ? lark.bgMain : Colors.white;
       case LarkButtonStyle.tonal:
         foreground = lark.brandContent;
       case LarkButtonStyle.outline:

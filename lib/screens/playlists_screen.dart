@@ -480,7 +480,7 @@ class _SmartCard extends StatelessWidget {
                                     Icons.play_arrow_rounded,
                                     size: 22,
                                     color: lark.isDark
-                                        ? const Color(0xFF072417)
+                                        ? lark.bgMain
                                         : Colors.white,
                                   ),
                                 ),
@@ -617,7 +617,7 @@ class _PlaylistCard extends StatelessWidget {
                                   Icons.play_arrow_rounded,
                                   size: 24,
                                   color: lark.isDark
-                                      ? const Color(0xFF072417)
+                                      ? lark.bgMain
                                       : Colors.white,
                                 ),
                               ),

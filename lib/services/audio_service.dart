@@ -240,8 +240,11 @@ class AudioService extends ChangeNotifier {
     // disposeAllPlayers is a no-op for a fresh service (no players
     // exist yet) and the init memo keeps this to a single probe.
     try {
+      // NOTE: just_audio_windows needs a non-null arguments map —
+      // calling with no arguments hits its NotImplemented branch,
+      // which Dart surfaces as MissingPluginException (false alarm).
       await const MethodChannel('com.ryanheise.just_audio.methods')
-          .invokeMethod<dynamic>('disposeAllPlayers');
+          .invokeMethod<dynamic>('disposeAllPlayers', <String, dynamic>{});
     } on MissingPluginException {
       _engineUnavailable = true;
       _initialized = true;

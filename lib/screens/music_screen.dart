@@ -895,9 +895,7 @@ class _AlbumGridCard extends StatelessWidget {
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
                               size: 20,
-                              color: lark.isDark
-                                  ? const Color(0xFF072417)
-                                  : Colors.white,
+                              color: lark.isDark ? lark.bgMain : Colors.white,
                             ),
                           ),
                         ),

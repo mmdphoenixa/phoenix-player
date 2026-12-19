@@ -133,9 +133,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: lark.isDark
-                        ? const Color(0xFF183327)
-                        : lark.bgOverlay,
+                    color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: lark.contentMain.withValues(alpha: 0.09),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:phoenix_player/data/library.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
 import 'package:phoenix_player/services/settings_service.dart';
 import 'package:phoenix_player/state/lark_controller.dart';
@@ -30,7 +29,7 @@ Future<List<ScannedSong>> fakeScan(List<String> folders) async => [
   scanned(r'C:\MusicTest\Artist - Three.mp3', trackNo: 3),
   scanned(r'C:\MusicTest\Artist - Four.mp3', trackNo: 4),
   for (var i = 5; i <= 60; i++)
-    scanned(r'C:\MusicTest\Extra ' + i.toString() + '.mp3', trackNo: i),
+    scanned('C:\\MusicTest\\Extra $i.mp3', trackNo: i),
 ];
 
 void main() {

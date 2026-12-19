@@ -876,16 +876,18 @@ class _AccentSwatch extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [palette.brandContent, palette.brandMain],
+                    // Black's brand gradient is near-white in dark mode;
+                    // show charcoal so the swatch reads as black.
+                    colors: accent == LarkAccent.black
+                        ? const [Color(0xFF3A3A44), Color(0xFF141419)]
+                        : [palette.brandContent, palette.brandMain],
                   ),
                 ),
                 child: selected
                     ? Icon(
                         Icons.check_rounded,
                         size: 12,
-                        color: palette.isDark
-                            ? const Color(0xFF062417)
-                            : Colors.white,
+                        color: palette.isDark ? palette.bgMain : Colors.white,
                       )
                     : null,
               ),

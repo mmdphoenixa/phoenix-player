@@ -184,7 +184,7 @@ class LarkPalette {
       bgOverlayTop: Color(0xFF1F1F27),
       brandBg: Color(0xFF1A1A21),
       brandContent: Color(0xFFE8E8EE),
-      brandMain: Color(0xFFF2F2F6),
+      brandMain: Color(0xFFA7A7B3),
       contentMain: Color(0xFFF4F4F6),
       contentSoft: Color(0x99F4F4F6),
       contentWeak: Color(0x5CF4F4F6),

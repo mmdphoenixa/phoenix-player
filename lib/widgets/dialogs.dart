@@ -82,7 +82,7 @@ class _LarkDialogShell extends StatelessWidget {
         width: 560,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: lark.isDark ? const Color(0xFF1A3326) : lark.bgOverlay,
+          color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
           borderRadius: BorderRadius.circular(26),
           border: Border.all(color: lark.contentMain.withValues(alpha: 0.08)),
           boxShadow: [

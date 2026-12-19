@@ -811,9 +811,7 @@ class _AlbumTileState extends State<AlbumTile> {
                             isPlaying && _isPlaying
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
-                            color: lark.isDark
-                                ? const Color(0xFF072417)
-                                : Colors.white,
+                            color: lark.isDark ? lark.bgMain : Colors.white,
                             size: 22,
                           ),
                         ),
