@@ -83,6 +83,22 @@ void main() {
     expect(logFile.readAsStringSync(), contains('boom-guarded'));
   });
 
+  test('log rotates past maxLogBytes instead of growing unbounded', () {
+    final handler = makeHandler();
+    final logPath = handler.logFilePath!;
+    final logFile = File(logPath);
+    // Pre-fill an oversized log with a recognizable marker.
+    logFile.writeAsStringSync('OLD-CRASH-MARKER\n' * 200000);
+
+    handler.record(StateError('fresh-error-after-rotation'));
+
+    expect(logFile.readAsStringSync(), contains('fresh-error-after-rotation'));
+    expect(logFile.lengthSync(), lessThan(CrashHandler.maxLogBytes));
+    final backup = File('$logPath.old');
+    expect(backup.existsSync(), isTrue);
+    expect(backup.readAsStringSync(), contains('OLD-CRASH-MARKER'));
+  });
+
   test('start() spawns nothing and writes no watchdog files', () {
     final handler = makeHandler();
     addTearDown(handler.stop);

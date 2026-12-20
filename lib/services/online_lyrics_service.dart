@@ -26,8 +26,48 @@ class OnlineLyricsService {
   static const _repo = 'mmdphoenixa/phoenix-lyrics';
   static const _branch = 'main';
 
+  /// Connection/response-header timeout: a hung request must fail into
+  /// the caller's error path instead of leaving the search UI waiting
+  /// forever. Body reads get the same budget via the join timeout.
+  static const _requestTimeout = Duration(seconds: 20);
+
+  /// Upper bound for the repository-tree JSON (grows with the repo).
+  static const _maxTreeBytes = 8 * 1024 * 1024;
+
+  /// Upper bound for one downloaded lyric file (real files are KBs).
+  static const _maxLyricsBytes = 2 * 1024 * 1024;
+
   static String get _treeUrl =>
       'https://api.github.com/repos/$_repo/git/trees/$_branch?recursive=1';
+
+  /// GETs [url] as text with timeouts and a body-size cap. Throws
+  /// [HttpException] on HTTP errors/oversized bodies and
+  /// [TimeoutException] on stalls — callers surface both as a failed
+  /// search/download instead of hanging.
+  static Future<String> _getText(
+    Uri url, {
+    required int maxBytes,
+    required String errorLabel,
+  }) async {
+    final client = HttpClient()..userAgent = 'PhoenixPlayer/$kAppVersion';
+    try {
+      final request = await client.getUrl(url).timeout(_requestTimeout);
+      request.headers.set('Accept', 'application/vnd.github+json');
+      final response = await request.close().timeout(_requestTimeout);
+      if (response.statusCode != 200) {
+        throw HttpException('$errorLabel (HTTP ${response.statusCode})');
+      }
+      if (response.contentLength > maxBytes) {
+        throw HttpException('$errorLabel (response too large)');
+      }
+      return await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(_requestTimeout);
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   static String _rawUrlFor(String path) =>
       'https://raw.githubusercontent.com/$_repo/$_branch/'
@@ -63,68 +103,49 @@ class OnlineLyricsService {
     required String title,
     required String artist,
   }) async {
-    final client = HttpClient()..userAgent = 'PhoenixPlayer/$kAppVersion';
-    try {
-      final request = await client.getUrl(Uri.parse(_treeUrl));
-      request.headers.set('Accept', 'application/vnd.github+json');
-      final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
-      if (response.statusCode != 200) {
-        throw HttpException('GitHub returned HTTP ${response.statusCode}');
-      }
-      final json = jsonDecode(body) as Map<String, dynamic>;
-      final tree = (json['tree'] as List?) ?? const [];
+    final body = await _getText(
+      Uri.parse(_treeUrl),
+      maxBytes: _maxTreeBytes,
+      errorLabel: 'GitHub search failed',
+    );
+    final json = jsonDecode(body) as Map<String, dynamic>;
+    final tree = (json['tree'] as List?) ?? const [];
 
-      final artistTokens = _tokensOf(artist);
-      final titleTokens = _tokensOf(title);
-      if (artistTokens.isEmpty && titleTokens.isEmpty) return const [];
+    final artistTokens = _tokensOf(artist);
+    final titleTokens = _tokensOf(title);
+    if (artistTokens.isEmpty && titleTokens.isEmpty) return const [];
 
-      final scored = <(int, OnlineLyricMatch)>[];
-      for (final entry in tree) {
-        final map = entry as Map;
-        final path = (map['path'] as String?) ?? '';
-        if (!matchesQuery(path, title, artist)) continue;
-        final norm = _normalize(
-          path.split('/').last.replaceAll(_lyricExtension, ''),
-        );
-        var score = 0;
-        if (artistTokens.isNotEmpty && artistTokens.every(norm.contains)) {
-          score += 2;
-        }
-        if (titleTokens.isNotEmpty && titleTokens.every(norm.contains)) {
-          score += 1;
-        }
-        scored.add((
-          score,
-          OnlineLyricMatch(
-            path: path,
-            size: (map['size'] as num?)?.toInt() ?? 0,
-          ),
-        ));
+    final scored = <(int, OnlineLyricMatch)>[];
+    for (final entry in tree) {
+      final map = entry as Map;
+      final path = (map['path'] as String?) ?? '';
+      if (!matchesQuery(path, title, artist)) continue;
+      final norm = _normalize(
+        path.split('/').last.replaceAll(_lyricExtension, ''),
+      );
+      var score = 0;
+      if (artistTokens.isNotEmpty && artistTokens.every(norm.contains)) {
+        score += 2;
       }
-      scored.sort((a, b) {
-        final byScore = b.$1.compareTo(a.$1);
-        return byScore != 0 ? byScore : a.$2.path.compareTo(b.$2.path);
-      });
-      return [for (final s in scored) s.$2];
-    } finally {
-      client.close(force: true);
+      if (titleTokens.isNotEmpty && titleTokens.every(norm.contains)) {
+        score += 1;
+      }
+      scored.add((
+        score,
+        OnlineLyricMatch(path: path, size: (map['size'] as num?)?.toInt() ?? 0),
+      ));
     }
+    scored.sort((a, b) {
+      final byScore = b.$1.compareTo(a.$1);
+      return byScore != 0 ? byScore : a.$2.path.compareTo(b.$2.path);
+    });
+    return [for (final s in scored) s.$2];
   }
 
   /// Downloads the raw `.lrc` contents for a repository [path].
-  static Future<String> download(String path) async {
-    final client = HttpClient()..userAgent = 'PhoenixPlayer/$kAppVersion';
-    try {
-      final request = await client.getUrl(Uri.parse(_rawUrlFor(path)));
-      final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
-      if (response.statusCode != 200) {
-        throw HttpException('Download failed (HTTP ${response.statusCode})');
-      }
-      return body;
-    } finally {
-      client.close(force: true);
-    }
-  }
+  static Future<String> download(String path) => _getText(
+    Uri.parse(_rawUrlFor(path)),
+    maxBytes: _maxLyricsBytes,
+    errorLabel: 'Download failed',
+  );
 }

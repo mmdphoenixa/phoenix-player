@@ -167,6 +167,12 @@ class AudioService extends ChangeNotifier {
     _playerStateSub = _player.playerStateStream.listen(
       (state) {
         if (_disposed) return;
+        // Engine streams re-emit unchanged values freely; notifying on
+        // every emission walks listener lists for no state change.
+        if (_playing == state.playing &&
+            _processingState == state.processingState) {
+          return;
+        }
         _playing = state.playing;
         _processingState = state.processingState;
         notifyListeners();
@@ -177,7 +183,7 @@ class AudioService extends ChangeNotifier {
 
     _positionSub = _player.positionStream.listen(
       (pos) {
-        if (_disposed) return;
+        if (_disposed || pos == _position) return;
         _position = pos;
         notifyListeners();
       },
@@ -188,7 +194,9 @@ class AudioService extends ChangeNotifier {
     _durationSub = _player.durationStream.listen(
       (dur) {
         if (_disposed) return;
-        _duration = dur ?? Duration.zero;
+        final value = dur ?? Duration.zero;
+        if (value == _duration) return;
+        _duration = value;
         notifyListeners();
       },
       onError: (Object error, StackTrace stack) =>
@@ -1012,15 +1020,21 @@ class AudioService extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _fallbackTimer?.cancel();
     _preloadTimer?.cancel();
     _crossfadeWatchTimer?.cancel();
     _crossfadeRampTimer?.cancel();
     _detachPlayerSubscriptions();
-    _preloadPlayer?.dispose();
+    // Player dispose futures are fire-and-forget here (dispose() is
+    // synchronous); route them through _quiet so a platform teardown
+    // failure cannot surface as an uncaught async error during
+    // shutdown.
+    final preload = _preloadPlayer;
     _preloadPlayer = null;
-    _player.dispose();
+    if (preload != null) _quiet(preload.dispose());
+    _quiet(_player.dispose());
     super.dispose();
   }
 }

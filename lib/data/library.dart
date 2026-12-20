@@ -60,7 +60,6 @@ class Song {
     this.filePath,
     this.addedAt,
     this.year,
-    this.pictureBytes,
   });
 
   final String id;
@@ -83,8 +82,9 @@ class Song {
   /// Release year from the file's embedded tags, when present.
   final int? year;
 
-  /// Embedded cover art bytes extracted from the file, when present.
-  final Uint8List? pictureBytes;
+  // NOTE: embedded cover bytes live only on [ArtSpec.imageBytes] (shared
+  // per album by the scanner/controller). A second copy here was never
+  // read anywhere and only risked retaining duplicate bytes per track.
 
   String get formattedDuration => formatDuration(duration);
 }
@@ -338,13 +338,22 @@ const ArtSpec artDailyMix = ArtSpec(
 // Synced demo lyrics were removed together with the demo catalogue.
 // Real lyrics are loaded from sidecar .lrc/.txt files by LyricsService.
 
+/// Index of the last lyric line at or before [position], or -1 when the
+/// position is before the first line. [lines] must be sorted by time
+/// ascending (synced lyrics are sorted by LyricsService.parseLyrics);
+/// this runs on every position tick while the lyrics panel is open, so
+/// it binary-searches instead of scanning from the top each time.
 int lyricIndexFor(List<LyricLine> lines, Duration position) {
+  var lo = 0;
+  var hi = lines.length - 1;
   var current = -1;
-  for (var i = 0; i < lines.length; i++) {
-    if (lines[i].time <= position) {
-      current = i;
+  while (lo <= hi) {
+    final mid = (lo + hi) >> 1;
+    if (lines[mid].time <= position) {
+      current = mid;
+      lo = mid + 1;
     } else {
-      break;
+      hi = mid - 1;
     }
   }
   return current;

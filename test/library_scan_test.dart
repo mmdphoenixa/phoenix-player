@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
@@ -9,6 +10,7 @@ ScannedSong scanned(
   String artist = 'Local Artist',
   String album = 'Local Album',
   DateTime? modified,
+  Uint8List? pictureBytes,
 }) {
   final title = filePath.split(r'\').last.replaceAll('.mp3', '');
   return ScannedSong(
@@ -20,6 +22,7 @@ ScannedSong scanned(
     filePath: filePath,
     fileSize: 1024,
     modifiedTime: modified ?? DateTime(2026, 1, 1),
+    pictureBytes: pictureBytes,
   );
 }
 
@@ -205,5 +208,55 @@ void main() {
     events.add(r'C:\LarkWatchTest\one.mp3');
     await Future<void>.delayed(const Duration(milliseconds: 120));
     expect(fake.calls, callsAfterStop);
+  });
+
+  group('dedupeAlbumPictures (scanner memory bound)', () {
+    test('shares one byte list across an album, others untouched', () {
+      final coverA = Uint8List.fromList([1, 2, 3]);
+      final coverADup = Uint8List.fromList([1, 2, 3]); // same bytes, own list
+      final coverB = Uint8List.fromList([9, 9]);
+      final songs = [
+        scanned(r'C:\Music\a1.mp3', pictureBytes: coverA),
+        scanned(r'C:\Music\a2.mp3', pictureBytes: coverADup),
+        scanned(r'C:\Music\a3.mp3', pictureBytes: coverA),
+        scanned(
+          r'C:\Music\b1.mp3',
+          artist: 'Other Artist',
+          album: 'Other Album',
+          pictureBytes: coverB,
+        ),
+        scanned(r'C:\Music\a4.mp3'), // no picture
+      ];
+
+      final result = LibraryScanner.dedupeAlbumPictures(songs);
+
+      // Whole album now references the first track's list: one retained
+      // copy instead of three.
+      expect(identical(result[0].pictureBytes, coverA), isTrue);
+      expect(identical(result[1].pictureBytes, coverA), isTrue);
+      expect(identical(result[2].pictureBytes, coverA), isTrue);
+      expect(identical(result[0], songs[0]), isTrue);
+      expect(identical(result[2], songs[2]), isTrue);
+      // Other album / picture-free tracks pass through identical.
+      expect(identical(result[3], songs[3]), isTrue);
+      expect(identical(result[3].pictureBytes, coverB), isTrue);
+      expect(identical(result[4], songs[4]), isTrue);
+      expect(result[4].pictureBytes, isNull);
+      // Fields survive the copy.
+      expect(result[1].id, songs[1].id);
+      expect(result[1].title, songs[1].title);
+      expect(result[1].filePath, songs[1].filePath);
+    });
+
+    test('returns the identical list when nothing is duplicated', () {
+      final cover = Uint8List.fromList([7]);
+      final songs = [
+        scanned(r'C:\Music\a1.mp3', pictureBytes: cover),
+        scanned(r'C:\Music\a2.mp3', pictureBytes: cover),
+        scanned(r'C:\Music\a3.mp3'),
+      ];
+      final result = LibraryScanner.dedupeAlbumPictures(songs);
+      expect(identical(result, songs), isTrue);
+    });
   });
 }

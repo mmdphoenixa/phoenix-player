@@ -6,12 +6,19 @@ import 'package:path/path.dart' as p;
 /// On IO platforms lyrics can be written next to the audio file.
 const bool supportsLyricsFileWriting = true;
 
+/// Hard cap for a lyrics sidecar: real .lrc/.txt files are a few KB,
+/// so anything past this is treated as unreadable instead of being
+/// loaded whole into memory (and parsed line-by-line) on the UI
+/// isolate. Guards against stray huge files sitting next to audio.
+const int maxLyricsFileBytes = 2 * 1024 * 1024;
+
 /// Reads [path] as text, tolerating non-UTF-8 lyric files (common for
 /// older .lrc files encoded in Latin-1 / Windows-1252).
 Future<String?> readTextFileImpl(String path) async {
   final file = File(path);
   try {
     if (!await file.exists()) return null;
+    if (await file.length() > maxLyricsFileBytes) return null;
     final bytes = await file.readAsBytes();
     try {
       return utf8.decode(bytes);

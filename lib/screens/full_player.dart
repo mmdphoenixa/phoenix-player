@@ -7,6 +7,7 @@ import 'package:silky_scroll/silky_scroll.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/library.dart';
+import '../services/lyrics_file_loader.dart';
 import '../services/lyrics_service.dart';
 import '../services/online_lyrics_service.dart';
 import '../services/settings_service.dart';
@@ -2327,6 +2328,17 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
       );
       final path = result?.files.single.path;
       if (path == null || !mounted) return;
+      // Same cap as sidecar loading: never pull an arbitrarily large
+      // picked file into the editor/UI isolate.
+      if (await File(path).length() > maxLyricsFileBytes) {
+        if (!mounted) return;
+        showLarkSnack(
+          context,
+          'That lyrics file is too large to import.',
+          icon: Icons.error_outline_rounded,
+        );
+        return;
+      }
       final contents = await File(path).readAsString();
       _textController.value = TextEditingValue(
         text: contents,

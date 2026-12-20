@@ -26,6 +26,16 @@ class UpdateService {
   static const _latestReleaseUrl =
       'https://api.github.com/repos/mmdphoenixa/phoenix-player/releases/latest';
 
+  /// Connection/response-header timeout for the release check, so a
+  /// stalled network fails into the caller's error path instead of
+  /// leaving the About screen waiting indefinitely. (The installer
+  /// download itself is streamed without a total deadline — only its
+  /// connect/header phase is bounded.)
+  static const _requestTimeout = Duration(seconds: 20);
+
+  /// Upper bound for the release JSON body.
+  static const _maxReleaseJsonBytes = 2 * 1024 * 1024;
+
   /// Numeric semver-ish comparison ('v1.2.0' vs '1.1.0' → positive).
   static int compareVersions(String a, String b) {
     List<int> parse(String v) => v
@@ -52,13 +62,21 @@ class UpdateService {
   static Future<UpdateInfo?> checkForUpdate(String currentVersion) async {
     final client = HttpClient()..userAgent = 'PhoenixPlayer/$currentVersion';
     try {
-      final request = await client.getUrl(Uri.parse(_latestReleaseUrl));
+      final request = await client
+          .getUrl(Uri.parse(_latestReleaseUrl))
+          .timeout(_requestTimeout);
       request.headers.set('Accept', 'application/vnd.github+json');
-      final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
+      final response = await request.close().timeout(_requestTimeout);
       if (response.statusCode != 200) {
         throw HttpException('GitHub returned HTTP ${response.statusCode}');
       }
+      if (response.contentLength > _maxReleaseJsonBytes) {
+        throw const HttpException('GitHub returned an oversized response');
+      }
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(_requestTimeout);
       final json = jsonDecode(body) as Map<String, dynamic>;
       final version = ((json['tag_name'] as String?) ?? '').trim().replaceFirst(
         RegExp(r'^v'),
@@ -105,13 +123,16 @@ class UpdateService {
     )..createSync(recursive: true);
     final file = File('${dir.path}${Platform.pathSeparator}${info.fileName}');
     final client = HttpClient()..userAgent = 'PhoenixPlayer/$kAppVersion';
+    IOSink? sink;
     try {
-      final request = await client.getUrl(Uri.parse(info.downloadUrl));
-      final response = await request.close();
+      final request = await client
+          .getUrl(Uri.parse(info.downloadUrl))
+          .timeout(_requestTimeout);
+      final response = await request.close().timeout(_requestTimeout);
       if (response.statusCode != 200) {
         throw HttpException('Download failed (HTTP ${response.statusCode})');
       }
-      final sink = file.openWrite();
+      sink = file.openWrite();
       var received = 0;
       final total = response.contentLength;
       await for (final chunk in response) {
@@ -121,7 +142,18 @@ class UpdateService {
       }
       await sink.flush();
       await sink.close();
+      sink = null;
       return file;
+    } catch (_) {
+      // Ensure the sink never leaks on a failed transfer, and drop the
+      // partial installer so it can't be mistaken for a complete one.
+      try {
+        await sink?.close();
+      } catch (_) {}
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+      rethrow;
     } finally {
       client.close(force: true);
     }

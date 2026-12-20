@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:audio_metadata_reader/audio_metadata_reader.dart' as amr;
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:file_picker/file_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -266,10 +266,61 @@ class LibraryScanner {
     }
 
     // Preserve discovery order.
-    return [
+    final ordered = [
       for (final file in files)
         if (byPath[file.path] != null) byPath[file.path]!,
     ];
+
+    // Memory: embedded pictures are the largest objects the scan
+    // retains (up to 512KB each). Every track of an album usually
+    // embeds the same cover, but each file parses into its own byte
+    // list, and _metadataCache pins one ScannedSong per file for the
+    // whole session — a 4,000-track library could pin thousands of
+    // duplicate copies of a few hundred covers. Share the first
+    // track's byte list across its album (identical() references, no
+    // copying) and point the in-memory cache at the deduped copies so
+    // the duplicates become unreachable.
+    final deduped = dedupeAlbumPictures(ordered);
+    for (final song in deduped) {
+      final cached = _metadataCache[song.filePath];
+      if (cached != null && !identical(cached.song, song)) {
+        _metadataCache[song.filePath] = (
+          size: cached.size,
+          modified: cached.modified,
+          song: song,
+        );
+      }
+    }
+    return deduped;
+  }
+
+  /// Returns [songs] with per-album embedded pictures shared by
+  /// reference: tracks of the same artist+album whose picture bytes
+  /// differ (distinct lists parsed from each file) are replaced by
+  /// copies pointing at the first track's list for that album. Tracks
+  /// without pictures, and first occurrences, pass through unchanged
+  /// (identical instances), so callers can cheaply detect the no-op.
+  @visibleForTesting
+  static List<ScannedSong> dedupeAlbumPictures(List<ScannedSong> songs) {
+    final sharedByAlbum = <String, Uint8List>{};
+    var changed = false;
+    final result = <ScannedSong>[];
+    for (final song in songs) {
+      final picture = song.pictureBytes;
+      if (picture == null || picture.isEmpty) {
+        result.add(song);
+        continue;
+      }
+      final key = '${song.artist}\t${song.album}';
+      final shared = sharedByAlbum.putIfAbsent(key, () => picture);
+      if (identical(shared, picture)) {
+        result.add(song);
+      } else {
+        changed = true;
+        result.add(song.copyWith(pictureBytes: shared));
+      }
+    }
+    return changed ? result : songs;
   }
 
   static Future<void> _collectAudioFiles(
@@ -698,6 +749,22 @@ class ScannedSong {
   /// Embedded cover art bytes, when present.
   final Uint8List? pictureBytes;
 
+  /// Copy with [pictureBytes] replaced (used to share one album cover's
+  /// bytes across tracks instead of retaining per-file duplicates).
+  ScannedSong copyWith({Uint8List? pictureBytes}) => ScannedSong(
+    id: id,
+    title: title,
+    artist: artist,
+    album: album,
+    duration: duration,
+    filePath: filePath,
+    fileSize: fileSize,
+    modifiedTime: modifiedTime,
+    trackNo: trackNo,
+    year: year,
+    pictureBytes: pictureBytes ?? this.pictureBytes,
+  );
+
   Song toSong(ArtSpec art) => Song(
     id: id,
     title: title,
@@ -709,6 +776,5 @@ class ScannedSong {
     filePath: filePath,
     addedAt: modifiedTime,
     year: year,
-    pictureBytes: pictureBytes,
   );
 }

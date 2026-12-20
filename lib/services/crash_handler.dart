@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -33,6 +34,16 @@ class CrashHandler {
 
   /// Maximum number of entries kept in [recentErrors].
   static const int maxRecentErrors = 20;
+
+  /// Maximum size of the on-disk log before it rotates to `<log>.old`
+  /// (the previous `.old` is replaced). The log used to grow without
+  /// bound for the lifetime of the install, and every append paid a
+  /// forced disk flush on the UI isolate — costly exactly when the app
+  /// is already erroring (e.g. an error storm during playback).
+  static const int maxLogBytes = 1024 * 1024;
+
+  String? _trackedLogPath;
+  int _knownLogSize = 0;
 
   static const String _logFolderName = 'phoenix_player';
   static const String _logFileName = 'crash.log';
@@ -183,12 +194,46 @@ class CrashHandler {
     try {
       final path = logFilePath;
       if (path == null) return;
-      _ensureParentDirectory(path);
-      File(path)
-          .writeAsStringSync('$text\n', mode: FileMode.append, flush: true);
+      // Ensure the parent directory and learn the current size once
+      // per path, instead of stat-ing the filesystem on every error.
+      if (_trackedLogPath != path) {
+        _trackedLogPath = path;
+        _ensureParentDirectory(path);
+        final file = File(path);
+        _knownLogSize = file.existsSync() ? file.lengthSync() : 0;
+      }
+      final line = '$text\n';
+      final lineBytes = utf8.encode(line).length;
+      if (_knownLogSize + lineBytes > maxLogBytes) {
+        _rotateLogFile(path);
+      }
+      // No flush: forcing data to disk per error is the expensive part
+      // (and pointless for a best-effort crash log); the OS still makes
+      // appended data readable by other processes immediately.
+      File(path).writeAsStringSync(line, mode: FileMode.append);
+      _knownLogSize += lineBytes;
     } catch (_) {
       // Log I/O is best-effort.
     }
+  }
+
+  /// Moves the current log to `<path>.old` (replacing any previous one)
+  /// so the active log stays bounded. Best-effort: on failure the
+  /// tracked size resets and the next append starts a fresh file.
+  void _rotateLogFile(String path) {
+    try {
+      final file = File(path);
+      final backup = File('$path.old');
+      if (backup.existsSync()) backup.deleteSync();
+      if (file.existsSync()) file.renameSync(backup.path);
+    } catch (_) {
+      try {
+        File(path).writeAsStringSync('', flush: false);
+      } catch (_) {
+        // Nothing more can be done; the append below retries.
+      }
+    }
+    _knownLogSize = 0;
   }
 
   void _ensureParentDirectory(String path) {

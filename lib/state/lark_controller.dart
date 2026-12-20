@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection' show UnmodifiableListView, UnmodifiableSetView;
 import 'dart:math';
-import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/material.dart';
@@ -1593,7 +1592,7 @@ class LarkController extends ChangeNotifier {
         final song = converted[i];
         final shared = albumArt['${song.artist}\t${song.album}'];
         if (shared != null && !identical(shared, song.art)) {
-          converted[i] = _songWithArt(song, shared, null);
+          converted[i] = _songWithArt(song, shared);
         }
       }
     }
@@ -1762,8 +1761,9 @@ class LarkController extends ChangeNotifier {
   }
 
   /// Copies [song] with a different [art] (used to share one album cover
-  /// across an album's tracks; see scanLibraryFolders).
-  static Song _songWithArt(Song song, ArtSpec art, Uint8List? pictureBytes) {
+  /// across an album's tracks; see scanLibraryFolders). Cover bytes live
+  /// only on the shared art spec, so no per-song byte copy is retained.
+  static Song _songWithArt(Song song, ArtSpec art) {
     return Song(
       id: song.id,
       title: song.title,
@@ -1776,7 +1776,6 @@ class LarkController extends ChangeNotifier {
       filePath: song.filePath,
       addedAt: song.addedAt,
       year: song.year,
-      pictureBytes: pictureBytes,
     );
   }
 

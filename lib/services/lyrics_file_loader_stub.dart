@@ -2,6 +2,9 @@
 /// nowhere to write a `.lrc` next to the audio file.
 const bool supportsLyricsFileWriting = false;
 
+/// Mirrors the IO implementation's cap (see lyrics_file_loader_io.dart).
+const int maxLyricsFileBytes = 2 * 1024 * 1024;
+
 Future<String?> readTextFileImpl(String path) async => null;
 
 /// Saving lyrics is impossible without a local filesystem. Throws a
