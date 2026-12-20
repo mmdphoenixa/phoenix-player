@@ -9,6 +9,7 @@ import '../services/settings_service.dart';
 import '../services/update_service.dart';
 import '../state/phoenix_controller.dart';
 import '../theme/phoenix_theme.dart';
+import '../widgets/brand_icons.dart';
 import '../widgets/common.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/phoenix_logo.dart';
@@ -1551,22 +1552,23 @@ class _FollowDeveloperRow extends StatelessWidget {
           runSpacing: 10,
           children: [
             _SocialTile(
-              icon: Icons.code_rounded,
+              pathData: kGithubPathData,
               tooltip: 'GitHub · github.com/mmdphoenixa',
               color: phoenix.contentMain,
               url: 'https://github.com/mmdphoenixa',
             ),
             _SocialTile(
-              icon: Icons.send_rounded,
+              pathData: kTelegramPathData,
               tooltip: 'Telegram · t.me/mmd_phoenix_a',
-              color: const Color(0xFF37AEE2),
+              color: const Color(0xFF26A5E4),
               url: 'https://t.me/mmd_phoenix_a',
             ),
             _SocialTile(
-              icon: Icons.camera_alt_rounded,
+              pathData: kInstagramPathData,
               tooltip: 'Instagram · instagram.com/mmd_phoenix_a',
               color: const Color(0xFFE1306C),
               url: 'https://www.instagram.com/mmd_phoenix_a/',
+              gradient: true,
             ),
           ],
         ),
@@ -1575,20 +1577,24 @@ class _FollowDeveloperRow extends StatelessWidget {
   }
 }
 
-/// One social icon tile: rounded dark square, brand-tinted icon,
-/// opens [url] in the default browser on tap.
+/// One social icon tile: rounded dark square with the real brand
+/// glyph (simple-icons path data rendered by [_BrandGlyphPainter] —
+/// no generic Material substitutes), opens [url] in the default
+/// browser on tap.
 class _SocialTile extends StatelessWidget {
   const _SocialTile({
-    required this.icon,
+    required this.pathData,
     required this.tooltip,
     required this.color,
     required this.url,
+    this.gradient = false,
   });
 
-  final IconData icon;
+  final String pathData;
   final String tooltip;
   final Color color;
   final String url;
+  final bool gradient;
 
   @override
   Widget build(BuildContext context) {
@@ -1608,7 +1614,14 @@ class _SocialTile extends StatelessWidget {
               color: phoenix.contentMain.withValues(alpha: 0.10),
             ),
           ),
-          child: Icon(icon, size: 20, color: color),
+          child: Center(
+            child: BrandGlyph(
+              pathData: pathData,
+              color: color,
+              gradient: gradient,
+              size: 20,
+            ),
+          ),
         ),
       ),
     );
