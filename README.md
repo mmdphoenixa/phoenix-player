@@ -75,11 +75,21 @@
 
 ---
 
+## 🆕 What's new in 1.2.1
+
+- **Correct track durations everywhere** — files saved with the wrong extension (e.g. M4A audio named `.mp3`) and VBR MP3s without Xing headers now show their real length in lists and on the timeline, and playback always ends where the timeline says it should.
+- **Faster library load** — tag parsing now runs in parallel worker isolates, and the splash screen stays up until the first scan finishes instead of revealing an empty, still-scanning library.
+- **Smoother window resizing** from every edge and corner: content follows the drag live, with no more clipping mid-drag or hangs on consecutive drags.
+- **Splash screen cleaned up** — the stray yellow underlines under the logo text are gone.
+- **Developer links** — GitHub, Telegram and Instagram tiles in Settings → About.
+
+---
+
 ## ✨ Features
 
 ### 🎵 Library — yours, on your PC
 - Scan your own folders (MP3, FLAC, WAV, OGG, M4A, AAC, Opus…) — tags, durations and cover art are read **locally**; nothing is uploaded.
-- Rescans are incremental (path + size + mtime), with a persistent on-disk metadata cache, so restarts and folder-watcher refreshes are fast. Tag parsing runs in a worker isolate and never blocks the UI.
+- Rescans are incremental (path + size + mtime), with a persistent on-disk metadata cache, so restarts and folder-watcher refreshes are fast. Tag parsing runs in parallel worker isolates and never blocks the UI.
 - Albums, Artists and Folders open a detail view (Play all / Shuffle / track list) instead of playing instantly; hover buttons still play directly.
 - **Every section remembers its own sort order** — Songs, Albums, Artists and Folders tabs, each detail view, the playlists page and playlist details each keep their last-used sorting across restarts.
 
@@ -151,7 +161,7 @@ git clone https://github.com/mmdphoenixa/phoenix-player.git
 cd phoenix-player
 flutter pub get
 flutter analyze
-flutter test
+flutter test -j 1   # serialized: deterministic locally and in CI
 flutter build windows --release
 ```
 
@@ -178,7 +188,7 @@ lib/
 ├── services/      audio engine · library scanner · lyrics · settings · crash log
 ├── state/         PhoenixController — library, queue, playback, EQ, sleep timer
 ├── theme/         palettes, accent themes, background gradient presets
-└── widgets/       artwork cache & painter · mini/compact players · song rows
+└── widgets/       artwork cache & painter · mini/compact players · song rows · brand glyphs
 test/              widget, layout, lyrics, crash-handler, media-key & perf tests
 installer/         Inno Setup script for the official installer
 assets/phoenix-pic/ app icon + brand logo
@@ -187,7 +197,7 @@ assets/phoenix-pic/ app icon + brand logo
 ## 🧪 Testing & performance
 
 ```powershell
-flutter test            # full suite (unit + widget + layout + perf benchmarks)
+flutter test -j 1       # full suite, serialized (unit + widget + layout + perf benchmarks)
 ```
 
 The perf benchmark (`test/perf_benchmark_test.dart`) measures first-frame and scroll costs against a synthetic 4,000-song library, so regressions show up in CI rather than in reviews.

@@ -31,4 +31,9 @@ jobs:
       - name: Analyze
         run: flutter analyze
       - name: Test
-        run: flutter test
+        # Serialized: parallel test files starve the timing-sensitive
+        # widget tests on shared runners (media_keys fallback-timer
+        # race surfaced as "!timersPending" in run 50555043941). The
+        # underlying pause/in-flight-load race is fixed in
+        # AudioService.pause(); -j 1 keeps CI deterministic.
+        run: flutter test -j 1

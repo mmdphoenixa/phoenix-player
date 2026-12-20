@@ -106,6 +106,9 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
+    // Let any in-flight engine futures settle after disposal so no
+    // timer remains pending when the harness checks its invariants.
+    await tester.pump(const Duration(seconds: 1));
     await tester.runAsync(() async {
       try {
         await setup.dir.delete(recursive: true);

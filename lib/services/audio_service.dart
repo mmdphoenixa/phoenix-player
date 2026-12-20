@@ -881,6 +881,12 @@ class AudioService extends ChangeNotifier {
   }
 
   Future<void> pause() async {
+    // Invalidate any in-flight playSong/restart: without this, a load
+    // resolving after the user paused would resurrect playback
+    // (_playing = true + fallback timer) over the pause. (This race
+    // also left a periodic timer pending in media_keys_test under
+    // parallel load — the CI "!timersPending" failure.)
+    _playGeneration++;
     _fallbackTimer?.cancel();
     if (_isCrossfading) _abortCrossfade();
     _crossfadeWatchTimer?.cancel();
