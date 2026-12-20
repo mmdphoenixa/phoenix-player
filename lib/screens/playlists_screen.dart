@@ -4,8 +4,8 @@ import 'package:silky_scroll/silky_scroll.dart';
 
 import '../data/library.dart';
 import '../services/settings_service.dart';
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
@@ -19,7 +19,7 @@ class PlaylistsScreen extends StatefulWidget {
     this.active = true,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   /// False when mounted offscreen in the shell's IndexedStack: skip
   /// building content entirely (see MusicScreen.active).
@@ -30,7 +30,7 @@ class PlaylistsScreen extends StatefulWidget {
 }
 
 class _PlaylistsScreenState extends State<PlaylistsScreen> {
-  LarkController get controller => widget.controller;
+  PhoenixController get controller => widget.controller;
 
   // Remembered sort orders (see SettingsService.sortFor): the "My
   // playlists" grid and the playlist detail song list sort independently.
@@ -107,7 +107,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             ? null
             : () {
                 controller.deleteUserPlaylist(opened.id);
-                showLarkSnack(
+                showPhoenixSnack(
                   context,
                   'Playlist deleted',
                   icon: Icons.delete_outline_rounded,
@@ -146,12 +146,12 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                         title: 'Playlists',
                         subtitle: 'Smart mixes that follow your mood, and the lists you curate yourself.',
                         actions: [
-                          LarkIconButton(
+                          PhoenixIconButton(
                             icon: Icons.search_rounded,
                             tooltip: 'Search (Ctrl F)',
                             onTap: controller.openSearch,
                           ),
-                          LarkButton(
+                          PhoenixButton(
                             label: 'New playlist',
                             icon: Icons.add_rounded,
                             height: 40,
@@ -173,7 +173,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                               Icon(
                                 Icons.music_off_rounded,
                                 size: 18,
-                                color: context.lark.contentWeak,
+                                color: context.phoenix.contentWeak,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -182,11 +182,11 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                                   'Add a music folder in Settings to get started.',
                                   style: TextStyle(
                                     fontSize: 12.5,
-                                    color: context.lark.contentSoft,
+                                    color: context.phoenix.contentSoft,
                                   ),
                                 ),
                               ),
-                              LarkButton(
+                              PhoenixButton(
                                 label: 'Add folder',
                                 icon: Icons.folder_open_rounded,
                                 height: 36,
@@ -265,10 +265,12 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: context.lark.bgOverlay.withValues(alpha: 0.42),
+                      color: context.phoenix.bgOverlay.withValues(alpha: 0.42),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: context.lark.contentMain.withValues(alpha: 0.05),
+                        color: context.phoenix.contentMain.withValues(
+                          alpha: 0.05,
+                        ),
                       ),
                     ),
                     child: Row(
@@ -278,13 +280,13 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                           height: 44,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
-                            color: context.lark.brandContent.withValues(
+                            color: context.phoenix.brandContent.withValues(
                               alpha: 0.1,
                             ),
                           ),
                           child: Icon(
                             Icons.auto_awesome_rounded,
-                            color: context.lark.brandContent,
+                            color: context.phoenix.brandContent,
                             size: 20,
                           ),
                         ),
@@ -301,7 +303,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                               Text(
                                 'Recently played, most played and favourites are refreshed as you listen. No need to add songs by hand.',
                                 style: context.texts.bodySmall?.copyWith(
-                                  color: context.lark.contentSoft,
+                                  color: context.phoenix.contentSoft,
                                 ),
                               ),
                             ],
@@ -327,7 +329,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     if (name == null || name.trim().isEmpty) return;
     final playlist = controller.createUserPlaylist(name);
     if (mounted) {
-      showLarkSnack(
+      showPhoenixSnack(
         context,
         '“${playlist.title}” created',
         icon: Icons.playlist_add_check_rounded,
@@ -352,7 +354,7 @@ class _SmartGrid extends StatelessWidget {
   });
 
   final List<Playlist> playlists;
-  final LarkController controller;
+  final PhoenixController controller;
   final ValueChanged<Playlist> onOpen;
 
   @override
@@ -400,7 +402,7 @@ class _SmartCard extends StatelessWidget {
   });
 
   final Playlist playlist;
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onOpen;
 
   IconData get _icon => switch (playlist.id) {
@@ -411,7 +413,7 @@ class _SmartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => Material(
         color: Colors.transparent,
@@ -429,13 +431,13 @@ class _SmartCard extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  lark.bgOverlay.withValues(alpha: hovered ? 0.95 : 0.7),
-                  lark.brandBg.withValues(alpha: hovered ? 0.75 : 0.45),
+                  phoenix.bgOverlay.withValues(alpha: hovered ? 0.95 : 0.7),
+                  phoenix.brandBg.withValues(alpha: hovered ? 0.75 : 0.45),
                 ],
               ),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: lark.brandContent.withValues(
+                color: phoenix.brandContent.withValues(
                   alpha: hovered ? 0.18 : 0.08,
                 ),
               ),
@@ -466,7 +468,7 @@ class _SmartCard extends StatelessWidget {
                                 splashFactory: NoSplash.splashFactory,
                                 splashColor: Colors.transparent,
                                 highlightColor: Colors.transparent,
-                                hoverColor: lark.brandContent.withValues(
+                                hoverColor: phoenix.brandContent.withValues(
                                   alpha: 0.14,
                                 ),
                                 customBorder: const CircleBorder(),
@@ -476,13 +478,13 @@ class _SmartCard extends StatelessWidget {
                                   height: 38,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: lark.brandMain,
+                                    color: phoenix.brandMain,
                                   ),
                                   child: Icon(
                                     Icons.play_arrow_rounded,
                                     size: 22,
-                                    color: lark.isDark
-                                        ? lark.bgMain
+                                    color: phoenix.isDark
+                                        ? phoenix.bgMain
                                         : Colors.white,
                                   ),
                                 ),
@@ -501,7 +503,7 @@ class _SmartCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Icon(_icon, size: 12, color: lark.brandContent),
+                          Icon(_icon, size: 12, color: phoenix.brandContent),
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
@@ -511,7 +513,7 @@ class _SmartCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: lark.contentMain,
+                                color: phoenix.contentMain,
                               ),
                             ),
                           ),
@@ -522,7 +524,7 @@ class _SmartCard extends StatelessWidget {
                         playlist.meta,
                         style: TextStyle(
                           fontSize: 10.5,
-                          color: lark.contentWeak,
+                          color: phoenix.contentWeak,
                         ),
                       ),
                       const SizedBox(height: 5),
@@ -533,7 +535,7 @@ class _SmartCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           height: 1.35,
-                          color: lark.contentSoft,
+                          color: phoenix.contentSoft,
                         ),
                       ),
                     ],
@@ -541,7 +543,7 @@ class _SmartCard extends StatelessWidget {
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: lark.contentWeak,
+                  color: phoenix.contentWeak,
                   size: 18,
                 ),
               ],
@@ -561,12 +563,12 @@ class _PlaylistCard extends StatelessWidget {
   });
 
   final Playlist playlist;
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => GestureDetector(
         onTap: onOpen,
@@ -613,13 +615,13 @@ class _PlaylistCard extends StatelessWidget {
                                 height: 42,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: lark.brandMain,
+                                  color: phoenix.brandMain,
                                 ),
                                 child: Icon(
                                   Icons.play_arrow_rounded,
                                   size: 24,
-                                  color: lark.isDark
-                                      ? lark.bgMain
+                                  color: phoenix.isDark
+                                      ? phoenix.bgMain
                                       : Colors.white,
                                 ),
                               ),
@@ -639,7 +641,7 @@ class _PlaylistCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: hovered ? lark.brandContent : lark.contentMain,
+                color: hovered ? phoenix.brandContent : phoenix.contentMain,
               ),
             ),
             const SizedBox(height: 3),
@@ -649,7 +651,7 @@ class _PlaylistCard extends StatelessWidget {
                   : playlist.meta,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, color: lark.contentWeak),
+              style: TextStyle(fontSize: 10.5, color: phoenix.contentWeak),
             ),
           ],
         ),
@@ -664,7 +666,7 @@ class _CreatePlaylistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => GestureDetector(
         onTap: onTap,
@@ -677,10 +679,10 @@ class _CreatePlaylistCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   color: hovered
-                      ? lark.brandContent.withValues(alpha: 0.08)
-                      : lark.bgOverlay.withValues(alpha: 0.35),
+                      ? phoenix.brandContent.withValues(alpha: 0.08)
+                      : phoenix.bgOverlay.withValues(alpha: 0.35),
                   border: Border.all(
-                    color: lark.brandContent.withValues(
+                    color: phoenix.brandContent.withValues(
                       alpha: hovered ? 0.35 : 0.14,
                     ),
                     width: 1.2,
@@ -694,11 +696,11 @@ class _CreatePlaylistCard extends StatelessWidget {
                       height: 46,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: lark.brandContent.withValues(alpha: 0.12),
+                        color: phoenix.brandContent.withValues(alpha: 0.12),
                       ),
                       child: Icon(
                         Icons.add_rounded,
-                        color: lark.brandContent,
+                        color: phoenix.brandContent,
                         size: 26,
                       ),
                     ),
@@ -708,13 +710,16 @@ class _CreatePlaylistCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: lark.contentSoft,
+                        color: phoenix.contentSoft,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       'Collect your own songs',
-                      style: TextStyle(fontSize: 10.5, color: lark.contentWeak),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: phoenix.contentWeak,
+                      ),
                     ),
                   ],
                 ),
@@ -726,13 +731,13 @@ class _CreatePlaylistCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: lark.contentSoft,
+                color: phoenix.contentSoft,
               ),
             ),
             const SizedBox(height: 3),
             Text(
               'Your next favourite mix',
-              style: TextStyle(fontSize: 10.5, color: lark.contentWeak),
+              style: TextStyle(fontSize: 10.5, color: phoenix.contentWeak),
             ),
           ],
         ),
@@ -757,7 +762,7 @@ class _PlaylistDetail extends StatelessWidget {
   });
 
   final Playlist playlist;
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onBack;
   final VoidCallback? onDelete;
   final VoidCallback onPlay;
@@ -773,7 +778,7 @@ class _PlaylistDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final covers = controller.coversFor(playlist);
     final songs = displaySongs ?? playlist.songs;
     final hasSongs = songs.isNotEmpty;
@@ -792,15 +797,15 @@ class _PlaylistDetail extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [lark.brandBg, lark.bgOverlayTop],
+                  colors: [phoenix.brandBg, phoenix.bgOverlayTop],
                 ),
                 border: Border.all(
-                  color: lark.brandContent.withValues(alpha: 0.14),
+                  color: phoenix.brandContent.withValues(alpha: 0.14),
                 ),
               ),
               child: Icon(
                 Icons.music_note_rounded,
-                color: lark.brandContent,
+                color: phoenix.brandContent,
                 size: 56,
               ),
             ),
@@ -815,7 +820,7 @@ class _PlaylistDetail extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: lark.brandContent.withValues(alpha: 0.12),
+                  color: phoenix.brandContent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -824,7 +829,7 @@ class _PlaylistDetail extends StatelessWidget {
                     Icon(
                       Icons.auto_awesome_rounded,
                       size: 10,
-                      color: lark.brandContent,
+                      color: phoenix.brandContent,
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -833,7 +838,7 @@ class _PlaylistDetail extends StatelessWidget {
                         fontSize: 8.5,
                         letterSpacing: 1.1,
                         fontWeight: FontWeight.w700,
-                        color: lark.brandContent,
+                        color: phoenix.brandContent,
                       ),
                     ),
                   ],
@@ -846,7 +851,7 @@ class _PlaylistDetail extends StatelessWidget {
                   fontSize: 9.5,
                   letterSpacing: 1.6,
                   fontWeight: FontWeight.w600,
-                  color: lark.contentWeak,
+                  color: phoenix.contentWeak,
                 ),
               ),
           ],
@@ -858,18 +863,18 @@ class _PlaylistDetail extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: context.texts.displayMedium?.copyWith(
             fontSize: 52,
-            color: lark.contentMain,
+            color: phoenix.contentMain,
           ),
         ),
         const SizedBox(height: 8),
         Text(
           playlist.description,
-          style: TextStyle(fontSize: 12.5, color: lark.contentSoft),
+          style: TextStyle(fontSize: 12.5, color: phoenix.contentSoft),
         ),
         const SizedBox(height: 8),
         Text(
           '${playlist.meta} · ${playlist.isSmart ? 'updated automatically' : 'created by you'}',
-          style: TextStyle(fontSize: 10.5, color: lark.contentWeak),
+          style: TextStyle(fontSize: 10.5, color: phoenix.contentWeak),
         ),
       ],
     );
@@ -895,7 +900,7 @@ class _PlaylistDetail extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          LarkIconButton(
+                          PhoenixIconButton(
                             icon: Icons.arrow_back_rounded,
                             tooltip: 'Back to playlists',
                             onTap: onBack,
@@ -905,22 +910,22 @@ class _PlaylistDetail extends StatelessWidget {
                             'Playlists',
                             style: TextStyle(
                               fontSize: 12,
-                              color: lark.contentSoft,
+                              color: phoenix.contentSoft,
                             ),
                           ),
                           const Spacer(),
                           if (onDelete != null)
                             PopupMenuButton<String>(
                               tooltip: 'Playlist options',
-                              color: lark.isDark
-                                  ? lark.bgOverlayTop
-                                  : lark.bgOverlay,
+                              color: phoenix.isDark
+                                  ? phoenix.bgOverlayTop
+                                  : phoenix.bgOverlay,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               icon: Icon(
                                 Icons.more_horiz_rounded,
-                                color: lark.contentSoft,
+                                color: phoenix.contentSoft,
                               ),
                               onSelected: (value) {
                                 if (value == 'delete') onDelete!();
@@ -934,7 +939,7 @@ class _PlaylistDetail extends StatelessWidget {
                                       Icon(
                                         Icons.delete_outline_rounded,
                                         size: 18,
-                                        color: lark.contentSoft,
+                                        color: phoenix.contentSoft,
                                       ),
                                       const SizedBox(width: 10),
                                       const Text(
@@ -986,7 +991,7 @@ class _PlaylistDetail extends StatelessWidget {
                       const SizedBox(height: 24),
                       Row(
                         children: [
-                          LarkButton(
+                          PhoenixButton(
                             label: 'Play all',
                             icon: Icons.play_arrow_rounded,
                             height: 44,
@@ -994,23 +999,23 @@ class _PlaylistDetail extends StatelessWidget {
                             onPressed: hasSongs ? onPlay : null,
                           ),
                           const SizedBox(width: 10),
-                          LarkButton(
+                          PhoenixButton(
                             label: 'Shuffle',
                             icon: Icons.shuffle_rounded,
                             height: 44,
-                            style: LarkButtonStyle.outline,
+                            style: PhoenixButtonStyle.outline,
                             onPressed: hasSongs ? onShuffle : null,
                           ),
                           const SizedBox(width: 10),
                           if (!playlist.isSmart)
-                            LarkButton(
+                            PhoenixButton(
                               label: 'Add songs',
                               icon: Icons.add_rounded,
                               height: 44,
-                              style: LarkButtonStyle.ghost,
+                              style: PhoenixButtonStyle.ghost,
                               onPressed:
                                   onAddSongs ??
-                                  () => showLarkSnack(
+                                  () => showPhoenixSnack(
                                     context,
                                     'Pick any song from Music and use “Add to playlist”.',
                                     icon: Icons.info_outline_rounded,
@@ -1030,13 +1035,13 @@ class _PlaylistDetail extends StatelessWidget {
                               formatLongDuration(playlist.totalDuration),
                               style: TextStyle(
                                 fontSize: 11,
-                                color: lark.contentWeak,
+                                color: phoenix.contentWeak,
                               ),
                             ),
                         ],
                       ),
                       const SizedBox(height: 22),
-                      Container(height: 1, color: lark.hairline),
+                      Container(height: 1, color: phoenix.hairline),
                       const SizedBox(height: 8),
                     ],
                   ),
@@ -1067,7 +1072,7 @@ class _PlaylistDetail extends StatelessWidget {
                             showIndex: true,
                             trailing: onRemoveSong == null
                                 ? null
-                                : LarkIconButton(
+                                : PhoenixIconButton(
                                     icon: Icons.remove_circle_outline_rounded,
                                     tooltip: 'Remove from playlist',
                                     size: 32,
@@ -1089,14 +1094,14 @@ class _PlaylistDetail extends StatelessWidget {
                                 height: 64,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: lark.contentMain.withValues(
+                                  color: phoenix.contentMain.withValues(
                                     alpha: 0.05,
                                   ),
                                 ),
                                 child: Icon(
                                   Icons.queue_music_rounded,
                                   size: 28,
-                                  color: lark.contentWeak,
+                                  color: phoenix.contentWeak,
                                 ),
                               ),
                               const SizedBox(height: 14),
@@ -1111,7 +1116,7 @@ class _PlaylistDetail extends StatelessWidget {
                                     : 'Use “Add songs” above to fill this playlist.',
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  color: lark.contentSoft,
+                                  color: phoenix.contentSoft,
                                 ),
                               ),
                             ],
@@ -1132,7 +1137,7 @@ class _PlaylistDetail extends StatelessWidget {
 class _AddSongsDialog extends StatefulWidget {
   const _AddSongsDialog({required this.controller, required this.playlist});
 
-  final LarkController controller;
+  final PhoenixController controller;
   final Playlist playlist;
 
   @override
@@ -1143,7 +1148,7 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
   final TextEditingController _search = TextEditingController();
   String _query = '';
 
-  LarkController get controller => widget.controller;
+  PhoenixController get controller => widget.controller;
 
   @override
   void dispose() {
@@ -1153,7 +1158,7 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final songs = _query.isEmpty
         ? controller.allSongs
         : controller.searchSongs(_query);
@@ -1182,11 +1187,11 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
                   height: 36,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10),
-                    color: lark.brandContent.withValues(alpha: 0.12),
+                    color: phoenix.brandContent.withValues(alpha: 0.12),
                   ),
                   child: Icon(
                     Icons.playlist_add_rounded,
-                    color: lark.brandContent,
+                    color: phoenix.brandContent,
                     size: 20,
                   ),
                 ),
@@ -1202,13 +1207,13 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: lark.contentSoft,
+                          color: phoenix.contentSoft,
                         ),
                       ),
                     ],
                   ),
                 ),
-                LarkIconButton(
+                PhoenixIconButton(
                   icon: Icons.close_rounded,
                   tooltip: 'Close',
                   size: 34,
@@ -1221,16 +1226,16 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
               controller: _search,
               autofocus: true,
               onChanged: (value) => setState(() => _query = value.trim()),
-              style: TextStyle(fontSize: 13, color: lark.contentMain),
+              style: TextStyle(fontSize: 13, color: phoenix.contentMain),
               decoration: InputDecoration(
                 hintText: 'Search your library…',
-                hintStyle: TextStyle(color: lark.contentWeak, fontSize: 13),
+                hintStyle: TextStyle(color: phoenix.contentWeak, fontSize: 13),
                 filled: true,
-                fillColor: lark.bgMain.withValues(alpha: 0.5),
+                fillColor: phoenix.bgMain.withValues(alpha: 0.5),
                 prefixIcon: Icon(
                   Icons.search_rounded,
                   size: 18,
-                  color: lark.contentWeak,
+                  color: phoenix.contentWeak,
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -1239,13 +1244,13 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: lark.contentMain.withValues(alpha: 0.08),
+                    color: phoenix.contentMain.withValues(alpha: 0.08),
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: lark.brandContent.withValues(alpha: 0.6),
+                    color: phoenix.brandContent.withValues(alpha: 0.6),
                   ),
                 ),
               ),
@@ -1258,7 +1263,10 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
                         _query.isEmpty
                             ? 'No songs in your library yet.'
                             : 'Nothing for “$_query”.',
-                        style: TextStyle(fontSize: 12, color: lark.contentWeak),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: phoenix.contentWeak,
+                        ),
                       ),
                     )
                   : SilkyListView.builder(
@@ -1312,7 +1320,7 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
                                         style: TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w600,
-                                          color: lark.contentMain,
+                                          color: phoenix.contentMain,
                                         ),
                                       ),
                                       Text(
@@ -1321,7 +1329,7 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 10.5,
-                                          color: lark.contentSoft,
+                                          color: phoenix.contentSoft,
                                         ),
                                       ),
                                     ],
@@ -1333,8 +1341,8 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
                                       : Icons.add_circle_outline_rounded,
                                   size: 20,
                                   color: added
-                                      ? lark.brandContent
-                                      : lark.contentWeak,
+                                      ? phoenix.brandContent
+                                      : phoenix.contentWeak,
                                 ),
                               ],
                             ),
@@ -1346,7 +1354,7 @@ class _AddSongsDialogState extends State<_AddSongsDialog> {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
-              child: LarkButton(
+              child: PhoenixButton(
                 label: 'Done',
                 height: 38,
                 fontSize: 12.5,
@@ -1378,7 +1386,7 @@ class _NewPlaylistDialogState extends State<_NewPlaylistDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     void submit() => Navigator.of(context).pop(_text.text);
 
     return Dialog(
@@ -1396,11 +1404,11 @@ class _NewPlaylistDialogState extends State<_NewPlaylistDialog> {
                   height: 36,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10),
-                    color: lark.brandContent.withValues(alpha: 0.12),
+                    color: phoenix.brandContent.withValues(alpha: 0.12),
                   ),
                   child: Icon(
                     Icons.playlist_add_rounded,
-                    color: lark.brandContent,
+                    color: phoenix.brandContent,
                     size: 20,
                   ),
                 ),
@@ -1414,13 +1422,16 @@ class _NewPlaylistDialogState extends State<_NewPlaylistDialog> {
               autofocus: true,
               maxLength: 40,
               onSubmitted: (_) => submit(),
-              style: TextStyle(fontSize: 14, color: lark.contentMain),
+              style: TextStyle(fontSize: 14, color: phoenix.contentMain),
               decoration: InputDecoration(
                 hintText: 'Give it a name…',
-                hintStyle: TextStyle(color: lark.contentWeak, fontSize: 13),
-                counterStyle: TextStyle(color: lark.contentWeak, fontSize: 10),
+                hintStyle: TextStyle(color: phoenix.contentWeak, fontSize: 13),
+                counterStyle: TextStyle(
+                  color: phoenix.contentWeak,
+                  fontSize: 10,
+                ),
                 filled: true,
-                fillColor: lark.bgMain.withValues(alpha: 0.5),
+                fillColor: phoenix.bgMain.withValues(alpha: 0.5),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 13,
@@ -1428,13 +1439,13 @@ class _NewPlaylistDialogState extends State<_NewPlaylistDialog> {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: lark.contentMain.withValues(alpha: 0.08),
+                    color: phoenix.contentMain.withValues(alpha: 0.08),
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: lark.brandContent.withValues(alpha: 0.6),
+                    color: phoenix.brandContent.withValues(alpha: 0.6),
                   ),
                 ),
               ),
@@ -1448,11 +1459,14 @@ class _NewPlaylistDialogState extends State<_NewPlaylistDialog> {
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(
                     'Cancel',
-                    style: TextStyle(color: lark.contentSoft, fontSize: 12.5),
+                    style: TextStyle(
+                      color: phoenix.contentSoft,
+                      fontSize: 12.5,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                LarkButton(
+                PhoenixButton(
                   label: 'Create',
                   height: 38,
                   fontSize: 12.5,

@@ -57,11 +57,11 @@
 
 ## ⬇️ Download
 
-**[⬇️ Download Phoenix Player 1.2.0 from Releases](https://github.com/mmdphoenixa/phoenix-player/releases/latest)**
+**[⬇️ Download Phoenix Player 1.2.1 from Releases](https://github.com/mmdphoenixa/phoenix-player/releases/latest)**
 
 | File | What it is |
 |---|---|
-| `PhoenixPlayer-Setup-1.2.0.exe` | **Installer** — installs to your user profile, Start-menu + optional desktop shortcuts, proper uninstaller. Recommended for most people. |
+| `PhoenixPlayer-Setup-1.2.1.exe` | **Installer** — installs to your user profile, Start-menu + optional desktop shortcuts, proper uninstaller. Recommended for most people. |
 | `PhoenixPlayer-Portable.zip` | **Portable** — unzip anywhere and run `PhoenixPlayer.exe`. No installation, nothing written outside its folder (except settings). |
 
 > Windows 10/11 (64-bit) required. No account, no network, no telemetry.
@@ -161,7 +161,7 @@ The release output lands in `build\windows\x64\runner\Release\` (`PhoenixPlayer.
 
 ```powershell
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\PhoenixPlayer.iss
-# -> dist\PhoenixPlayer-Setup-1.2.0.exe
+# -> dist\PhoenixPlayer-Setup-1.2.1.exe
 ```
 
 CI (`.github/workflows/flutter.yml`) runs `flutter analyze` + `flutter test` on every push and pull request.
@@ -176,7 +176,7 @@ lib/
 ├── platform/      window_manager integration (Windows / stub)
 ├── screens/       Home · Music · Playlists · Settings · Full player · Search
 ├── services/      audio engine · library scanner · lyrics · settings · crash log
-├── state/         LarkController — library, queue, playback, EQ, sleep timer
+├── state/         PhoenixController — library, queue, playback, EQ, sleep timer
 ├── theme/         palettes, accent themes, background gradient presets
 └── widgets/       artwork cache & painter · mini/compact players · song rows
 test/              widget, layout, lyrics, crash-handler, media-key & perf tests

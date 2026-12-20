@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../services/library_scanner.dart';
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import 'common.dart';
 
-Future<void> showLarkEqualizerDialog(
+Future<void> showPhoenixEqualizerDialog(
   BuildContext context,
-  LarkController controller,
+  PhoenixController controller,
 ) {
   return showDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (context) => _LarkDialogShell(
+    builder: (context) => _PhoenixDialogShell(
       child: AnimatedBuilder(
         animation: controller.eqListenable,
         builder: (context, _) => _EqualizerBody(controller: controller),
@@ -21,14 +21,14 @@ Future<void> showLarkEqualizerDialog(
   );
 }
 
-Future<void> showLarkSleepTimerDialog(
+Future<void> showPhoenixSleepTimerDialog(
   BuildContext context,
-  LarkController controller,
+  PhoenixController controller,
 ) {
   return showDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (context) => _LarkDialogShell(
+    builder: (context) => _PhoenixDialogShell(
       child: AnimatedBuilder(
         animation: controller,
         builder: (context, _) => _SleepTimerBody(controller: controller),
@@ -42,16 +42,16 @@ Future<void> showLarkSleepTimerDialog(
 /// folder was added and indexed.
 Future<void> showFirstRunFolderDialog(
   BuildContext context,
-  LarkController controller,
+  PhoenixController controller,
 ) async {
   final added = await showDialog<int>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.6),
     builder: (context) =>
-        _LarkDialogShell(child: _FirstRunFolderBody(controller: controller)),
+        _PhoenixDialogShell(child: _FirstRunFolderBody(controller: controller)),
   );
   if (added == null || !context.mounted) return;
-  showLarkSnack(
+  showPhoenixSnack(
     context,
     added > 0
         ? 'Folder added · $added songs indexed'
@@ -60,21 +60,21 @@ Future<void> showFirstRunFolderDialog(
   );
 }
 
-Future<void> showLarkShortcutsDialog(BuildContext context) {
+Future<void> showPhoenixShortcutsDialog(BuildContext context) {
   return showDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (context) => const _LarkDialogShell(child: _ShortcutsBody()),
+    builder: (context) => const _PhoenixDialogShell(child: _ShortcutsBody()),
   );
 }
 
-class _LarkDialogShell extends StatelessWidget {
-  const _LarkDialogShell({required this.child});
+class _PhoenixDialogShell extends StatelessWidget {
+  const _PhoenixDialogShell({required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(24),
@@ -82,9 +82,11 @@ class _LarkDialogShell extends StatelessWidget {
         width: 560,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
+          color: phoenix.isDark ? phoenix.bgOverlayTop : phoenix.bgOverlay,
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: lark.contentMain.withValues(alpha: 0.08)),
+          border: Border.all(
+            color: phoenix.contentMain.withValues(alpha: 0.08),
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.4),
@@ -112,7 +114,7 @@ class _DialogHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -125,12 +127,12 @@ class _DialogHeader extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                lark.brandContent.withValues(alpha: 0.2),
-                lark.brandContent.withValues(alpha: 0.06),
+                phoenix.brandContent.withValues(alpha: 0.2),
+                phoenix.brandContent.withValues(alpha: 0.06),
               ],
             ),
           ),
-          child: Icon(icon, size: 21, color: lark.brandContent),
+          child: Icon(icon, size: 21, color: phoenix.brandContent),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -144,13 +146,13 @@ class _DialogHeader extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11.5,
                   height: 1.4,
-                  color: lark.contentWeak,
+                  color: phoenix.contentWeak,
                 ),
               ),
             ],
           ),
         ),
-        LarkIconButton(
+        PhoenixIconButton(
           icon: Icons.close_rounded,
           tooltip: 'Close',
           size: 34,
@@ -165,7 +167,7 @@ class _DialogHeader extends StatelessWidget {
 class _FirstRunFolderBody extends StatefulWidget {
   const _FirstRunFolderBody({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   State<_FirstRunFolderBody> createState() => _FirstRunFolderBodyState();
@@ -217,7 +219,7 @@ class _FirstRunFolderBodyState extends State<_FirstRunFolderBody> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
       child: Column(
@@ -228,7 +230,7 @@ class _FirstRunFolderBodyState extends State<_FirstRunFolderBody> {
             icon: Icons.folder_open_rounded,
             title: 'Where is your music?',
             subtitle:
-                'Lark keeps your library right on this PC. Choose the '
+                'Phoenix keeps your library right on this PC. Choose the '
                 'folder your music lives in — MP3, FLAC, WAV, OGG, M4A, '
                 'AAC and Opus files are indexed automatically.',
           ),
@@ -242,12 +244,15 @@ class _FirstRunFolderBodyState extends State<_FirstRunFolderBody> {
                   enabled: !_busy,
                   autofocus: true,
                   onSubmitted: (_) => _submit(),
-                  style: TextStyle(fontSize: 13, color: lark.contentMain),
+                  style: TextStyle(fontSize: 13, color: phoenix.contentMain),
                   decoration: InputDecoration(
                     hintText: r'C:\Users\you\Music',
-                    hintStyle: TextStyle(color: lark.contentWeak, fontSize: 13),
+                    hintStyle: TextStyle(
+                      color: phoenix.contentWeak,
+                      fontSize: 13,
+                    ),
                     filled: true,
-                    fillColor: lark.bgMain.withValues(alpha: 0.5),
+                    fillColor: phoenix.bgMain.withValues(alpha: 0.5),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 13,
@@ -255,20 +260,20 @@ class _FirstRunFolderBodyState extends State<_FirstRunFolderBody> {
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide(
-                        color: lark.contentMain.withValues(alpha: 0.08),
+                        color: phoenix.contentMain.withValues(alpha: 0.08),
                       ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide(
-                        color: lark.brandContent.withValues(alpha: 0.6),
+                        color: phoenix.brandContent.withValues(alpha: 0.6),
                       ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
-              LarkButton(
+              PhoenixButton(
                 label: 'Browse',
                 icon: Icons.folder_open_rounded,
                 height: 46,
@@ -292,11 +297,11 @@ class _FirstRunFolderBodyState extends State<_FirstRunFolderBody> {
                 onPressed: _busy ? null : () => Navigator.of(context).pop(),
                 child: Text(
                   'Skip for now',
-                  style: TextStyle(color: lark.contentSoft, fontSize: 12.5),
+                  style: TextStyle(color: phoenix.contentSoft, fontSize: 12.5),
                 ),
               ),
               const SizedBox(width: 6),
-              LarkButton(
+              PhoenixButton(
                 label: _busy ? 'Indexing…' : 'Add this folder',
                 icon: Icons.check_rounded,
                 height: 40,
@@ -313,11 +318,11 @@ class _FirstRunFolderBodyState extends State<_FirstRunFolderBody> {
 
 class _EqualizerBody extends StatelessWidget {
   const _EqualizerBody({required this.controller});
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final enabled = controller.eqEnabled;
 
     return Padding(
@@ -339,7 +344,7 @@ class _EqualizerBody extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: lark.contentMain,
+                  color: phoenix.contentMain,
                 ),
               ),
               const Spacer(),
@@ -357,10 +362,10 @@ class _EqualizerBody extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(8, 18, 8, 10),
                 decoration: BoxDecoration(
-                  color: lark.bgMain.withValues(alpha: 0.28),
+                  color: phoenix.bgMain.withValues(alpha: 0.28),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: lark.contentMain.withValues(alpha: 0.05),
+                    color: phoenix.contentMain.withValues(alpha: 0.05),
                   ),
                 ),
                 child: Column(
@@ -371,7 +376,7 @@ class _EqualizerBody extends StatelessWidget {
                         children: [
                           for (
                             var i = 0;
-                            i < LarkController.eqLabels.length;
+                            i < PhoenixController.eqLabels.length;
                             i++
                           )
                             Expanded(
@@ -394,8 +399,8 @@ class _EqualizerBody extends StatelessWidget {
                                         ),
                                         child: Slider(
                                           value: controller.eqBands[i],
-                                          activeColor: lark.brandContent,
-                                          inactiveColor: lark.contentMain
+                                          activeColor: phoenix.brandContent,
+                                          inactiveColor: phoenix.contentMain
                                               .withValues(alpha: 0.1),
                                           onChanged: (value) =>
                                               controller.setEqBand(i, value),
@@ -407,10 +412,10 @@ class _EqualizerBody extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    LarkController.eqLabels[i],
+                                    PhoenixController.eqLabels[i],
                                     style: TextStyle(
                                       fontSize: 9.5,
-                                      color: lark.contentWeak,
+                                      color: phoenix.contentWeak,
                                       fontFeatures: const [
                                         FontFeature.tabularFigures(),
                                       ],
@@ -425,7 +430,7 @@ class _EqualizerBody extends StatelessWidget {
                     const SizedBox(height: 8),
                     Container(
                       height: 1,
-                      color: lark.contentMain.withValues(alpha: 0.05),
+                      color: phoenix.contentMain.withValues(alpha: 0.05),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -451,7 +456,7 @@ class _EqualizerBody extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: lark.contentMain,
+                            color: phoenix.contentMain,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -469,7 +474,7 @@ class _EqualizerBody extends StatelessWidget {
                             textAlign: TextAlign.right,
                             style: TextStyle(
                               fontSize: 10.5,
-                              color: lark.contentSoft,
+                              color: phoenix.contentSoft,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
@@ -490,7 +495,7 @@ class _EqualizerBody extends StatelessWidget {
               fontSize: 9,
               letterSpacing: 1.8,
               fontWeight: FontWeight.w700,
-              color: lark.contentWeak,
+              color: phoenix.contentWeak,
             ),
           ),
           const SizedBox(height: 9),
@@ -498,15 +503,15 @@ class _EqualizerBody extends StatelessWidget {
             spacing: 7,
             runSpacing: 7,
             children: [
-              for (final preset in LarkController.eqPresets.keys)
-                LarkChip(
+              for (final preset in PhoenixController.eqPresets.keys)
+                PhoenixChip(
                   label: preset,
                   small: true,
                   selected: controller.eqPreset == preset,
                   onTap: () => controller.applyEqPreset(preset),
                 ),
               if (controller.eqPreset == 'Custom')
-                const LarkChip(label: 'Custom', small: true, selected: true),
+                const PhoenixChip(label: 'Custom', small: true, selected: true),
             ],
           ),
           const SizedBox(height: 18),
@@ -516,11 +521,11 @@ class _EqualizerBody extends StatelessWidget {
                 onPressed: controller.resetEqualizer,
                 child: Text(
                   'Reset',
-                  style: TextStyle(fontSize: 12, color: lark.contentSoft),
+                  style: TextStyle(fontSize: 12, color: phoenix.contentSoft),
                 ),
               ),
               const Spacer(),
-              LarkButton(
+              PhoenixButton(
                 label: 'Done',
                 height: 38,
                 fontSize: 12.5,
@@ -547,11 +552,11 @@ class _BoostSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: TextStyle(fontSize: 11, color: lark.contentSoft)),
+        Text(label, style: TextStyle(fontSize: 11, color: phoenix.contentSoft)),
         const SizedBox(width: 6),
         Transform.scale(
           scale: 0.8,
@@ -564,13 +569,13 @@ class _BoostSwitch extends StatelessWidget {
 
 class _SleepTimerBody extends StatelessWidget {
   const _SleepTimerBody({required this.controller});
-  final LarkController controller;
+  final PhoenixController controller;
 
   static const _options = [5, 10, 15, 30, 45, 60];
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
       child: Column(
@@ -589,10 +594,10 @@ class _SleepTimerBody extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: lark.brandContent.withValues(alpha: 0.1),
+                color: phoenix.brandContent.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: lark.brandContent.withValues(alpha: 0.16),
+                  color: phoenix.brandContent.withValues(alpha: 0.16),
                 ),
               ),
               child: Row(
@@ -600,7 +605,7 @@ class _SleepTimerBody extends StatelessWidget {
                   Icon(
                     Icons.nights_stay_rounded,
                     size: 17,
-                    color: lark.brandContent,
+                    color: phoenix.brandContent,
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -610,7 +615,7 @@ class _SleepTimerBody extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: lark.brandContent,
+                      color: phoenix.brandContent,
                     ),
                   ),
                   const Spacer(),
@@ -618,7 +623,10 @@ class _SleepTimerBody extends StatelessWidget {
                     onPressed: controller.cancelSleepTimer,
                     child: Text(
                       'Turn off',
-                      style: TextStyle(fontSize: 11.5, color: lark.contentSoft),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: phoenix.contentSoft,
+                      ),
                     ),
                   ),
                 ],
@@ -642,7 +650,7 @@ class _SleepTimerBody extends StatelessWidget {
                             Duration(minutes: minutes),
                           );
                           Navigator.of(context).pop();
-                          showLarkSnack(
+                          showPhoenixSnack(
                             context,
                             'Sleep timer set for $minutes minutes',
                             icon: Icons.bedtime_rounded,
@@ -658,7 +666,7 @@ class _SleepTimerBody extends StatelessWidget {
                       onTap: () {
                         controller.sleepAtEndOfTrack();
                         Navigator.of(context).pop();
-                        showLarkSnack(
+                        showPhoenixSnack(
                           context,
                           'Playback stops when this song ends',
                           icon: Icons.bedtime_rounded,
@@ -676,7 +684,7 @@ class _SleepTimerBody extends StatelessWidget {
             style: TextStyle(
               fontSize: 10.5,
               height: 1.5,
-              color: lark.contentWeak,
+              color: phoenix.contentWeak,
             ),
           ),
         ],
@@ -698,7 +706,7 @@ class _SleepOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => Material(
         color: Colors.transparent,
@@ -711,24 +719,24 @@ class _SleepOption extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               color: hovered
-                  ? lark.brandContent.withValues(alpha: 0.08)
-                  : lark.bgMain.withValues(alpha: 0.28),
+                  ? phoenix.brandContent.withValues(alpha: 0.08)
+                  : phoenix.bgMain.withValues(alpha: 0.28),
               border: Border.all(
                 color: hovered
-                    ? lark.brandContent.withValues(alpha: 0.25)
-                    : lark.contentMain.withValues(alpha: 0.06),
+                    ? phoenix.brandContent.withValues(alpha: 0.25)
+                    : phoenix.contentMain.withValues(alpha: 0.06),
               ),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 15, color: lark.contentSoft),
+                Icon(icon, size: 15, color: phoenix.contentSoft),
                 const SizedBox(width: 8),
                 Text(
                   label,
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: lark.contentMain,
+                    color: phoenix.contentMain,
                   ),
                 ),
               ],
@@ -773,7 +781,7 @@ class _ShortcutsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
       child: Column(
@@ -801,7 +809,7 @@ class _ShortcutsBody extends StatelessWidget {
                           fontSize: 9,
                           letterSpacing: 1.6,
                           fontWeight: FontWeight.w700,
-                          color: lark.contentWeak,
+                          color: phoenix.contentWeak,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -818,11 +826,11 @@ class _ShortcutsBody extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(6),
-                                  color: lark.contentMain.withValues(
+                                  color: phoenix.contentMain.withValues(
                                     alpha: 0.06,
                                   ),
                                   border: Border.all(
-                                    color: lark.contentMain.withValues(
+                                    color: phoenix.contentMain.withValues(
                                       alpha: 0.08,
                                     ),
                                   ),
@@ -833,7 +841,7 @@ class _ShortcutsBody extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w600,
-                                    color: lark.contentSoft,
+                                    color: phoenix.contentSoft,
                                   ),
                                 ),
                               ),
@@ -843,7 +851,7 @@ class _ShortcutsBody extends StatelessWidget {
                                   shortcut.$2,
                                   style: TextStyle(
                                     fontSize: 10.5,
-                                    color: lark.contentWeak,
+                                    color: phoenix.contentWeak,
                                   ),
                                 ),
                               ),

@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// Accent themes shipped with Lark Player.
-enum LarkAccent { green, blue, orange, pink, purple, black }
+/// Accent themes shipped with Phoenix Player.
+enum PhoenixAccent { green, blue, orange, pink, purple, black }
 
-extension LarkAccentX on LarkAccent {
+extension PhoenixAccentX on PhoenixAccent {
   String get label => switch (this) {
-    LarkAccent.green => 'Green',
-    LarkAccent.blue => 'Blue',
-    LarkAccent.orange => 'Orange',
-    LarkAccent.pink => 'Pink',
-    LarkAccent.purple => 'Purple',
-    LarkAccent.black => 'Black',
+    PhoenixAccent.green => 'Green',
+    PhoenixAccent.blue => 'Blue',
+    PhoenixAccent.orange => 'Orange',
+    PhoenixAccent.pink => 'Pink',
+    PhoenixAccent.purple => 'Purple',
+    PhoenixAccent.black => 'Black',
   };
 }
 
@@ -58,11 +58,11 @@ const backgroundGradientPresets = <BackgroundGradientPreset>[
   ]),
 ];
 
-/// The exact palette values extracted from the Lark Player resources
+/// The exact palette values extracted from the Phoenix Player resources
 /// (`green_night_bg_main`, `green_light_brand_main`, ...).
 @immutable
-class LarkPalette {
-  const LarkPalette({
+class PhoenixPalette {
+  const PhoenixPalette({
     required this.bgMain,
     required this.bgOverlay,
     required this.bgOverlayTop,
@@ -117,8 +117,8 @@ class LarkPalette {
     colors: [bgOverlayTop, bgMain],
   );
 
-  static const Map<LarkAccent, LarkPalette> dark = {
-    LarkAccent.green: LarkPalette(
+  static const Map<PhoenixAccent, PhoenixPalette> dark = {
+    PhoenixAccent.green: PhoenixPalette(
       bgMain: Color(0xFF16271F),
       bgOverlay: Color(0xFF153C2A),
       bgOverlayTop: Color(0xFF144D32),
@@ -130,7 +130,7 @@ class LarkPalette {
       contentWeak: Color(0x5CF0FBF6),
       isDark: true,
     ),
-    LarkAccent.blue: LarkPalette(
+    PhoenixAccent.blue: PhoenixPalette(
       bgMain: Color(0xFF12202E),
       bgOverlay: Color(0xFF102C47),
       bgOverlayTop: Color(0xFF08335E),
@@ -142,7 +142,7 @@ class LarkPalette {
       contentWeak: Color(0x5CF3F6F8),
       isDark: true,
     ),
-    LarkAccent.orange: LarkPalette(
+    PhoenixAccent.orange: PhoenixPalette(
       bgMain: Color(0xFF231814),
       bgOverlay: Color(0xFF381E14),
       bgOverlayTop: Color(0xFF482214),
@@ -154,7 +154,7 @@ class LarkPalette {
       contentWeak: Color(0x5CFBF3F0),
       isDark: true,
     ),
-    LarkAccent.pink: LarkPalette(
+    PhoenixAccent.pink: PhoenixPalette(
       bgMain: Color(0xFF2A181A),
       bgOverlay: Color(0xFF40171C),
       bgOverlayTop: Color(0xFF50161C),
@@ -166,7 +166,7 @@ class LarkPalette {
       contentWeak: Color(0x5CFBF0F1),
       isDark: true,
     ),
-    LarkAccent.purple: LarkPalette(
+    PhoenixAccent.purple: PhoenixPalette(
       bgMain: Color(0xFF2A1827),
       bgOverlay: Color(0xFF401738),
       bgOverlayTop: Color(0xFF501644),
@@ -178,7 +178,7 @@ class LarkPalette {
       contentWeak: Color(0x5CFBF0F9),
       isDark: true,
     ),
-    LarkAccent.black: LarkPalette(
+    PhoenixAccent.black: PhoenixPalette(
       bgMain: Color(0xFF0B0B0E),
       bgOverlay: Color(0xFF16161B),
       bgOverlayTop: Color(0xFF1F1F27),
@@ -192,8 +192,8 @@ class LarkPalette {
     ),
   };
 
-  static const Map<LarkAccent, LarkPalette> light = {
-    LarkAccent.green: LarkPalette(
+  static const Map<PhoenixAccent, PhoenixPalette> light = {
+    PhoenixAccent.green: PhoenixPalette(
       bgMain: Color(0xFFE2F8EE),
       bgOverlay: Color(0xFFF2FDF8),
       bgOverlayTop: Color(0xFFCCFAE5),
@@ -205,7 +205,7 @@ class LarkPalette {
       contentWeak: Color(0x5C042516),
       isDark: false,
     ),
-    LarkAccent.blue: LarkPalette(
+    PhoenixAccent.blue: PhoenixPalette(
       bgMain: Color(0xFFE2EEFA),
       bgOverlay: Color(0xFFF1F8FD),
       bgOverlayTop: Color(0xFFCAE3FC),
@@ -217,7 +217,7 @@ class LarkPalette {
       contentWeak: Color(0x5C041525),
       isDark: false,
     ),
-    LarkAccent.orange: LarkPalette(
+    PhoenixAccent.orange: PhoenixPalette(
       bgMain: Color(0xFFFAE8E2),
       bgOverlay: Color(0xFFFEF4F1),
       bgOverlayTop: Color(0xFFFCD6C9),
@@ -229,7 +229,7 @@ class LarkPalette {
       contentWeak: Color(0x5C250D04),
       isDark: false,
     ),
-    LarkAccent.pink: LarkPalette(
+    PhoenixAccent.pink: PhoenixPalette(
       bgMain: Color(0xFFFAE2E4),
       bgOverlay: Color(0xFFFEF1F2),
       bgOverlayTop: Color(0xFFFCC9CE),
@@ -241,7 +241,7 @@ class LarkPalette {
       contentWeak: Color(0x5C250407),
       isDark: false,
     ),
-    LarkAccent.purple: LarkPalette(
+    PhoenixAccent.purple: PhoenixPalette(
       bgMain: Color(0xFFFAE2F6),
       bgOverlay: Color(0xFFFEF1FB),
       bgOverlayTop: Color(0xFFFCC9F4),
@@ -253,7 +253,7 @@ class LarkPalette {
       contentWeak: Color(0x5C250420),
       isDark: false,
     ),
-    LarkAccent.black: LarkPalette(
+    PhoenixAccent.black: PhoenixPalette(
       bgMain: Color(0xFFEDEDEF),
       bgOverlay: Color(0xFFF8F8FA),
       bgOverlayTop: Color(0xFFDBDBE1),
@@ -267,17 +267,17 @@ class LarkPalette {
     ),
   };
 
-  static LarkPalette resolve(LarkAccent accent, Brightness brightness) =>
+  static PhoenixPalette resolve(PhoenixAccent accent, Brightness brightness) =>
       (brightness == Brightness.dark ? dark : light)[accent]!;
 }
 
-/// Exposed through the theme so any widget can read Lark's tokens.
+/// Exposed through the theme so any widget can read Phoenix's tokens.
 @immutable
-class LarkColors extends ThemeExtension<LarkColors> {
-  const LarkColors({required this.palette, required this.accent});
+class PhoenixColors extends ThemeExtension<PhoenixColors> {
+  const PhoenixColors({required this.palette, required this.accent});
 
-  final LarkPalette palette;
-  final LarkAccent accent;
+  final PhoenixPalette palette;
+  final PhoenixAccent accent;
 
   Color get bgMain => palette.bgMain;
   Color get bgOverlay => palette.bgOverlay;
@@ -293,21 +293,22 @@ class LarkColors extends ThemeExtension<LarkColors> {
   Color get surfaceRaised => palette.surfaceRaised;
   bool get isDark => palette.isDark;
 
-  static LarkColors of(BuildContext context) =>
-      Theme.of(context).extension<LarkColors>()!;
+  static PhoenixColors of(BuildContext context) =>
+      Theme.of(context).extension<PhoenixColors>()!;
 
   @override
-  LarkColors copyWith({LarkPalette? palette, LarkAccent? accent}) => LarkColors(
-    palette: palette ?? this.palette,
-    accent: accent ?? this.accent,
-  );
+  PhoenixColors copyWith({PhoenixPalette? palette, PhoenixAccent? accent}) =>
+      PhoenixColors(
+        palette: palette ?? this.palette,
+        accent: accent ?? this.accent,
+      );
 
   @override
-  LarkColors lerp(ThemeExtension<LarkColors>? other, double t) {
-    if (other is! LarkColors) return this;
-    return LarkColors(
+  PhoenixColors lerp(ThemeExtension<PhoenixColors>? other, double t) {
+    if (other is! PhoenixColors) return this;
+    return PhoenixColors(
       accent: t < 0.5 ? accent : other.accent,
-      palette: LarkPalette(
+      palette: PhoenixPalette(
         bgMain: Color.lerp(bgMain, other.bgMain, t)!,
         bgOverlay: Color.lerp(bgOverlay, other.bgOverlay, t)!,
         bgOverlayTop: Color.lerp(bgOverlayTop, other.bgOverlayTop, t)!,
@@ -323,8 +324,8 @@ class LarkColors extends ThemeExtension<LarkColors> {
   }
 }
 
-extension LarkContextX on BuildContext {
-  LarkColors get lark => LarkColors.of(this);
+extension PhoenixContextX on BuildContext {
+  PhoenixColors get phoenix => PhoenixColors.of(this);
   TextTheme get texts => Theme.of(this).textTheme;
   ColorScheme get scheme => Theme.of(this).colorScheme;
 }
@@ -333,10 +334,10 @@ const String kUiFont = 'Segoe UI';
 const String kDisplayFont = 'TiltWarp';
 
 /// Running app version (keep in sync with pubspec.yaml on release).
-const String kAppVersion = '1.2.0';
+const String kAppVersion = '1.2.1';
 
-ThemeData buildLarkTheme(LarkPalette palette, LarkAccent accent) {
-  final colors = LarkColors(palette: palette, accent: accent);
+ThemeData buildPhoenixTheme(PhoenixPalette palette, PhoenixAccent accent) {
+  final colors = PhoenixColors(palette: palette, accent: accent);
   final scheme = ColorScheme(
     brightness: palette.isDark ? Brightness.dark : Brightness.light,
     primary: palette.brandMain,

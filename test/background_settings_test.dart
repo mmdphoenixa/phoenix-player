@@ -7,8 +7,8 @@ import 'package:phoenix_player/screens/full_player.dart';
 import 'package:phoenix_player/screens/settings_screen.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
 import 'package:phoenix_player/services/settings_service.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 
 /// Regression tests for the player-background settings (gradient +
 /// corner spotlight image) and the Switch-player engine section.
@@ -17,11 +17,11 @@ import 'package:phoenix_player/theme/lark_theme.dart';
 /// custom image path that does not exist (falls back to cover art) —
 /// and the settings sections must lay out with the crossfade slider
 /// expanded.
-Future<({LarkController controller, Directory dir})> _setup(
+Future<({PhoenixController controller, Directory dir})> _setup(
   WidgetTester tester,
 ) async {
   return (await tester.runAsync(() async {
-    final dir = await Directory.systemTemp.createTemp('lark_bg_test_');
+    final dir = await Directory.systemTemp.createTemp('phoenix_bg_test_');
     final audio = File(p.join(dir.path, 'song.mp3'));
     await audio.writeAsBytes(const [0]);
     final scanned = ScannedSong(
@@ -34,16 +34,16 @@ Future<({LarkController controller, Directory dir})> _setup(
       fileSize: 1,
       modifiedTime: DateTime(2026, 1, 1),
     );
-    final controller = LarkController(scanFn: (_) async => [scanned]);
+    final controller = PhoenixController(scanFn: (_) async => [scanned]);
     await controller.addMusicFolder(dir.path);
     return (controller: controller, dir: dir);
   }))!;
 }
 
 Widget _app(Widget child) {
-  final palette = LarkPalette.resolve(LarkAccent.green, Brightness.dark);
+  final palette = PhoenixPalette.resolve(PhoenixAccent.green, Brightness.dark);
   return MaterialApp(
-    theme: buildLarkTheme(palette, LarkAccent.green),
+    theme: buildPhoenixTheme(palette, PhoenixAccent.green),
     home: child,
   );
 }

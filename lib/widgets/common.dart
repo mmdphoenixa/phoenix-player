@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:silky_scroll/silky_scroll.dart';
 
 import '../data/library.dart';
-import '../theme/lark_theme.dart';
+import '../theme/phoenix_theme.dart';
 
 /// Shared smooth-scrolling tuning for every scrollable surface (mouse
 /// wheel / trackpad interpolation via silky_scroll). Desktop-tuned:
@@ -229,8 +229,8 @@ class HoverDetector extends StatelessWidget {
   }
 }
 
-class LarkIconButton extends StatelessWidget {
-  const LarkIconButton({
+class PhoenixIconButton extends StatelessWidget {
+  const PhoenixIconButton({
     super.key,
     required this.icon,
     required this.onTap,
@@ -257,9 +257,9 @@ class LarkIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
-    final accent = activeColor ?? lark.brandContent;
-    final foreground = active ? accent : (color ?? lark.contentMain);
+    final phoenix = context.phoenix;
+    final accent = activeColor ?? phoenix.brandContent;
+    final foreground = active ? accent : (color ?? phoenix.contentMain);
     final button = HoverBuilder(
       cursor: onTap == null
           ? SystemMouseCursors.basic
@@ -271,7 +271,7 @@ class LarkIconButton extends StatelessWidget {
           color: active
               ? accent.withValues(alpha: 0.13)
               : hovered
-              ? (background ?? lark.contentMain.withValues(alpha: 0.07))
+              ? (background ?? phoenix.contentMain.withValues(alpha: 0.07))
               : Colors.transparent,
           shape: BoxShape.circle,
         ),
@@ -305,15 +305,15 @@ class LarkIconButton extends StatelessWidget {
   }
 }
 
-enum LarkButtonStyle { filled, tonal, outline, ghost }
+enum PhoenixButtonStyle { filled, tonal, outline, ghost }
 
-class LarkButton extends StatelessWidget {
-  const LarkButton({
+class PhoenixButton extends StatelessWidget {
+  const PhoenixButton({
     super.key,
     required this.label,
     this.icon,
     this.onPressed,
-    this.style = LarkButtonStyle.filled,
+    this.style = PhoenixButtonStyle.filled,
     this.height = 42,
     this.padding = const EdgeInsets.symmetric(horizontal: 20),
     this.expand = false,
@@ -323,7 +323,7 @@ class LarkButton extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
-  final LarkButtonStyle style;
+  final PhoenixButtonStyle style;
   final double height;
   final EdgeInsets padding;
   final bool expand;
@@ -331,20 +331,20 @@ class LarkButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     late Color foreground;
     Border? border;
 
     switch (style) {
-      case LarkButtonStyle.filled:
-        foreground = lark.isDark ? lark.bgMain : Colors.white;
-      case LarkButtonStyle.tonal:
-        foreground = lark.brandContent;
-      case LarkButtonStyle.outline:
-        foreground = lark.contentMain;
-        border = Border.all(color: lark.contentMain.withValues(alpha: 0.18));
-      case LarkButtonStyle.ghost:
-        foreground = lark.contentSoft;
+      case PhoenixButtonStyle.filled:
+        foreground = phoenix.isDark ? phoenix.bgMain : Colors.white;
+      case PhoenixButtonStyle.tonal:
+        foreground = phoenix.brandContent;
+      case PhoenixButtonStyle.outline:
+        foreground = phoenix.contentMain;
+        border = Border.all(color: phoenix.contentMain.withValues(alpha: 0.18));
+      case PhoenixButtonStyle.ghost:
+        foreground = phoenix.contentSoft;
     }
 
     final child = HoverBuilder(
@@ -353,20 +353,20 @@ class LarkButton extends StatelessWidget {
           : SystemMouseCursors.click,
       builder: (context, hovered) {
         final fill = switch (style) {
-          LarkButtonStyle.filled =>
+          PhoenixButtonStyle.filled =>
             hovered
-                ? Color.lerp(lark.brandMain, Colors.white, 0.12)!
-                : lark.brandMain,
-          LarkButtonStyle.tonal => lark.brandContent.withValues(
+                ? Color.lerp(phoenix.brandMain, Colors.white, 0.12)!
+                : phoenix.brandMain,
+          PhoenixButtonStyle.tonal => phoenix.brandContent.withValues(
             alpha: hovered ? 0.2 : 0.13,
           ),
-          LarkButtonStyle.outline =>
+          PhoenixButtonStyle.outline =>
             hovered
-                ? lark.contentMain.withValues(alpha: 0.06)
+                ? phoenix.contentMain.withValues(alpha: 0.06)
                 : Colors.transparent,
-          LarkButtonStyle.ghost =>
+          PhoenixButtonStyle.ghost =>
             hovered
-                ? lark.contentMain.withValues(alpha: 0.06)
+                ? phoenix.contentMain.withValues(alpha: 0.06)
                 : Colors.transparent,
         };
         return Container(
@@ -418,9 +418,9 @@ class LarkButton extends StatelessWidget {
   }
 }
 
-/// A custom seek bar that matches Lark's hairline progress track.
-class LarkSeekBar extends StatefulWidget {
-  const LarkSeekBar({
+/// A custom seek bar that matches Phoenix's hairline progress track.
+class PhoenixSeekBar extends StatefulWidget {
+  const PhoenixSeekBar({
     super.key,
     required this.value,
     required this.onChanged,
@@ -446,18 +446,19 @@ class LarkSeekBar extends StatefulWidget {
   final bool expandHitArea;
 
   @override
-  State<LarkSeekBar> createState() => _LarkSeekBarState();
+  State<PhoenixSeekBar> createState() => _PhoenixSeekBarState();
 }
 
-class _LarkSeekBarState extends State<LarkSeekBar> {
+class _PhoenixSeekBarState extends State<PhoenixSeekBar> {
   bool _hovering = false;
   bool _dragging = false;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
-    final active = widget.activeColor ?? lark.brandContent;
-    final track = widget.trackColor ?? lark.contentMain.withValues(alpha: 0.16);
+    final phoenix = context.phoenix;
+    final active = widget.activeColor ?? phoenix.brandContent;
+    final track =
+        widget.trackColor ?? phoenix.contentMain.withValues(alpha: 0.16);
     final showThumb = widget.alwaysShowThumb || _hovering || _dragging;
 
     return MouseRegion(
@@ -606,7 +607,7 @@ class EqBars extends StatelessWidget {
       height: size,
       child: CustomPaint(
         painter: _EqPainter(
-          color: color ?? context.lark.brandContent,
+          color: color ?? context.phoenix.brandContent,
           bars: playing
               ? const [0.85, 0.5, 0.95, 0.65]
               : const [0.5, 0.32, 0.62, 0.42],
@@ -681,11 +682,11 @@ class Waveform extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
-    final active = color ?? lark.brandContent;
+    final phoenix = context.phoenix;
+    final active = color ?? phoenix.brandContent;
     final painter = _WavePainter(
       active: active,
-      inactive: lark.contentMain.withValues(alpha: 0.16),
+      inactive: phoenix.contentMain.withValues(alpha: 0.16),
       progress: progress,
       barCount: barCount,
       seed: seed,
@@ -776,12 +777,12 @@ class SortButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return PopupMenuButton<int>(
       tooltip: 'Sort by',
       position: PopupMenuPosition.under,
       onSelected: onSelected,
-      color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
+      color: phoenix.isDark ? phoenix.bgOverlayTop : phoenix.bgOverlay,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       itemBuilder: (context) => [
         for (var i = 0; i < options.length; i++)
@@ -796,13 +797,13 @@ class SortButton extends StatelessWidget {
                       : Icons.sort_rounded,
                   size: 17,
                   color: i == options.indexOf(value)
-                      ? lark.brandContent
-                      : lark.contentSoft,
+                      ? phoenix.brandContent
+                      : phoenix.contentSoft,
                 ),
                 const SizedBox(width: 10),
                 Text(
                   'Sort by ${options[i].toLowerCase()}',
-                  style: TextStyle(fontSize: 12.5, color: lark.contentMain),
+                  style: TextStyle(fontSize: 12.5, color: phoenix.contentMain),
                 ),
               ],
             ),
@@ -813,21 +814,23 @@ class SortButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: lark.contentMain.withValues(alpha: 0.09)),
+          border: Border.all(
+            color: phoenix.contentMain.withValues(alpha: 0.09),
+          ),
         ),
         child: Row(
           children: [
-            Icon(Icons.sort_rounded, size: 16, color: lark.contentSoft),
+            Icon(Icons.sort_rounded, size: 16, color: phoenix.contentSoft),
             const SizedBox(width: 7),
             Text(
               value,
-              style: TextStyle(fontSize: 11.5, color: lark.contentSoft),
+              style: TextStyle(fontSize: 11.5, color: phoenix.contentSoft),
             ),
             const SizedBox(width: 6),
             Icon(
               Icons.keyboard_arrow_down_rounded,
               size: 15,
-              color: lark.contentWeak,
+              color: phoenix.contentWeak,
             ),
           ],
         ),
@@ -897,7 +900,7 @@ class _PlayPauseButtonState extends State<PlayPauseButton> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final enabled = widget.onPressed != null;
     final scale = !enabled
         ? 1.0
@@ -940,12 +943,12 @@ class _PlayPauseButtonState extends State<PlayPauseButton> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [lark.brandContent, lark.brandMain],
+                    colors: [phoenix.brandContent, phoenix.brandMain],
                   ),
                   boxShadow: _hovered && enabled
                       ? [
                           BoxShadow(
-                            color: lark.brandContent.withValues(alpha: 0.45),
+                            color: phoenix.brandContent.withValues(alpha: 0.45),
                             blurRadius: 14,
                           ),
                         ]
@@ -956,7 +959,7 @@ class _PlayPauseButtonState extends State<PlayPauseButton> {
                       ? Icons.pause_rounded
                       : Icons.play_arrow_rounded,
                   size: widget.iconSize ?? widget.size * 0.55,
-                  color: lark.isDark ? lark.bgMain : Colors.white,
+                  color: phoenix.isDark ? phoenix.bgMain : Colors.white,
                 ),
               ),
             ),
@@ -990,7 +993,7 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: padding,
       child: Row(
@@ -1012,7 +1015,7 @@ class SectionHeader extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: context.texts.bodySmall?.copyWith(
-                      color: lark.contentSoft,
+                      color: phoenix.contentSoft,
                     ),
                   ),
                 ],
@@ -1037,7 +1040,9 @@ class SectionHeader extends StatelessWidget {
                   child: Text(
                     actionLabel!,
                     style: context.texts.labelLarge?.copyWith(
-                      color: hovered ? lark.contentMain : lark.contentSoft,
+                      color: hovered
+                          ? phoenix.contentMain
+                          : phoenix.contentSoft,
                       fontSize: 12.5,
                     ),
                   ),
@@ -1050,8 +1055,8 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-class LarkChip extends StatelessWidget {
-  const LarkChip({
+class PhoenixChip extends StatelessWidget {
+  const PhoenixChip({
     super.key,
     required this.label,
     this.selected = false,
@@ -1068,13 +1073,13 @@ class LarkChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       cursor: onTap == null
           ? SystemMouseCursors.basic
           : SystemMouseCursors.click,
       builder: (context, hovered) {
-        final selectedColor = lark.brandContent;
+        final selectedColor = phoenix.brandContent;
         return InkWell(
           splashFactory: NoSplash.splashFactory,
           splashColor: Colors.transparent,
@@ -1092,12 +1097,14 @@ class LarkChip extends StatelessWidget {
               color: selected
                   ? selectedColor.withValues(alpha: 0.14)
                   : hovered
-                  ? lark.contentMain.withValues(alpha: 0.09)
-                  : lark.bgOverlay.withValues(alpha: 0.7),
+                  ? phoenix.contentMain.withValues(alpha: 0.09)
+                  : phoenix.bgOverlay.withValues(alpha: 0.7),
               border: Border.all(
                 color: selected
                     ? selectedColor.withValues(alpha: 0.4)
-                    : lark.contentMain.withValues(alpha: hovered ? 0.12 : 0.06),
+                    : phoenix.contentMain.withValues(
+                        alpha: hovered ? 0.12 : 0.06,
+                      ),
               ),
             ),
             child: Row(
@@ -1107,7 +1114,7 @@ class LarkChip extends StatelessWidget {
                   Icon(
                     icon,
                     size: 14,
-                    color: selected ? selectedColor : lark.contentSoft,
+                    color: selected ? selectedColor : phoenix.contentSoft,
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -1116,7 +1123,7 @@ class LarkChip extends StatelessWidget {
                   style: TextStyle(
                     fontSize: small ? 11.5 : 12.5,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? selectedColor : lark.contentSoft,
+                    color: selected ? selectedColor : phoenix.contentSoft,
                   ),
                 ),
               ],
@@ -1145,7 +1152,7 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -1157,7 +1164,7 @@ class PageHeader extends StatelessWidget {
                 Text(
                   eyebrow!.toUpperCase(),
                   style: context.texts.labelSmall?.copyWith(
-                    color: lark.brandContent,
+                    color: phoenix.brandContent,
                     letterSpacing: 1.6,
                     fontSize: 10.5,
                   ),
@@ -1173,7 +1180,7 @@ class PageHeader extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: context.texts.bodyLarge?.copyWith(
-                    color: lark.contentSoft,
+                    color: phoenix.contentSoft,
                     fontSize: 13.5,
                   ),
                 ),
@@ -1191,7 +1198,7 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-void showLarkSnack(BuildContext context, String message, {IconData? icon}) {
+void showPhoenixSnack(BuildContext context, String message, {IconData? icon}) {
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
@@ -1201,7 +1208,7 @@ void showLarkSnack(BuildContext context, String message, {IconData? icon}) {
       content: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 18, color: context.lark.brandContent),
+            Icon(icon, size: 18, color: context.phoenix.brandContent),
             const SizedBox(width: 10),
           ],
           Expanded(child: Text(message)),

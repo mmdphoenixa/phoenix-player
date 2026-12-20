@@ -10,11 +10,11 @@ import 'screens/music_screen.dart';
 import 'screens/playlists_screen.dart';
 import 'screens/search_overlay.dart';
 import 'screens/settings_screen.dart';
-import 'state/lark_controller.dart';
-import 'theme/lark_theme.dart';
+import 'state/phoenix_controller.dart';
+import 'theme/phoenix_theme.dart';
 import 'widgets/compact_player.dart';
 import 'widgets/dialogs.dart';
-import 'widgets/lark_logo.dart';
+import 'widgets/phoenix_logo.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/sidebar.dart';
 import 'widgets/custom_title_bar.dart';
@@ -58,7 +58,7 @@ Future<void> _main() async {
         ? const Size(380, 132)
         : Size(settings.windowWidth, settings.windowHeight),
     minimumSize: mini ? const Size(380, 132) : const Size(900, 560),
-    backgroundColor: LarkPalette.resolve(
+    backgroundColor: PhoenixPalette.resolve(
       settings.accent,
       windowBrightness,
     ).bgMain,
@@ -82,24 +82,28 @@ Future<void> _main() async {
     // the UI must still start.
   }
 
-  runApp(const LarkPlayerApp());
+  runApp(const PhoenixPlayerApp());
 }
 
-class LarkPlayerApp extends StatefulWidget {
-  const LarkPlayerApp({super.key});
+class PhoenixPlayerApp extends StatefulWidget {
+  const PhoenixPlayerApp({super.key});
 
   @override
-  State<LarkPlayerApp> createState() => _LarkPlayerAppState();
+  State<PhoenixPlayerApp> createState() => _PhoenixPlayerAppState();
 }
 
-class _LarkPlayerAppState extends State<LarkPlayerApp> {
-  final LarkController _controller = LarkController();
+class _PhoenixPlayerAppState extends State<PhoenixPlayerApp> {
+  final PhoenixController _controller = PhoenixController();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   Timer? _splashTimer;
+  Timer? _splashMaxTimer;
   Timer? _windowSaveTimer;
   bool _splashVisible = true;
+  bool _splashMinElapsed = false;
+  bool _scanSeen = false;
+  bool _scanDone = false;
   bool _folderPromptShown = false;
-  LarkAccent? _lastAccent;
+  PhoenixAccent? _lastAccent;
   ThemeMode? _lastThemeMode;
 
   @override
@@ -114,8 +118,18 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
     // full-window splash, which is taller than the whole mini window.
     _splashVisible = !SettingsService.instance.miniMode;
     if (_splashVisible) {
+      // Minimum brand time (1700ms), then keep the splash up until
+      // the first library scan lands (hard cap 6s): the scan
+      // routinely outlasted the old fixed timer, so the reveal showed
+      // an empty shell with music still "scanning" for seconds.
       _splashTimer = Timer(const Duration(milliseconds: 1700), () {
-        if (mounted) setState(() => _splashVisible = false);
+        _splashMinElapsed = true;
+        _maybeHideSplash();
+      });
+      _splashMaxTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted && _splashVisible) {
+          setState(() => _splashVisible = false);
+        }
       });
     }
     // Listen to controller changes for theme/accent only
@@ -152,7 +166,27 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
     await settings.setWindowPosition(bounds.x, bounds.y);
   }
 
+  /// Hides the splash once its minimum time elapsed AND the first
+  /// library scan finished (or there is nothing to scan). Re-checked
+  /// on every controller change; a 6s timer force-hides regardless.
+  void _maybeHideSplash() {
+    if (!mounted || !_splashVisible || !_splashMinElapsed) return;
+    final ready =
+        !_controller.autoScan || _controller.musicFolders.isEmpty || _scanDone;
+    if (!ready) return;
+    _splashMaxTimer?.cancel();
+    setState(() => _splashVisible = false);
+  }
+
   void _onControllerChange() {
+    // Track the first scan for splash gating (see _maybeHideSplash).
+    if (_controller.isScanningLibrary) {
+      _scanSeen = true;
+    } else if (_scanSeen) {
+      _scanDone = true;
+    }
+    if (_splashVisible && _splashMinElapsed) _maybeHideSplash();
+
     final accentChanged = _lastAccent != _controller.accent;
     final themeChanged = _lastThemeMode != _controller.themeMode;
     if (accentChanged || themeChanged) {
@@ -169,7 +203,7 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
       };
       unawaited(
         setWindowBackgroundColor(
-          LarkPalette.resolve(_controller.accent, brightness).bgMain,
+          PhoenixPalette.resolve(_controller.accent, brightness).bgMain,
         ),
       );
       setState(() {}); // Only rebuild for theme/accent changes
@@ -186,6 +220,7 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
     _controller.miniMode = settings.miniMode;
     if (_controller.miniMode && _splashVisible) {
       _splashTimer?.cancel();
+      _splashMaxTimer?.cancel();
       _splashVisible = false;
       setState(() {});
     }
@@ -246,6 +281,7 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
   void dispose() {
     CrashHandler.instance.stop();
     _splashTimer?.cancel();
+    _splashMaxTimer?.cancel();
     _windowSaveTimer?.cancel();
     _controller.removeListener(_onControllerChange);
     _controller.dispose();
@@ -264,12 +300,12 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
       navigatorKey: _navigatorKey,
       title: 'Phoenix Player',
       debugShowCheckedModeBanner: false,
-      theme: buildLarkTheme(
-        LarkPalette.resolve(accent, Brightness.light),
+      theme: buildPhoenixTheme(
+        PhoenixPalette.resolve(accent, Brightness.light),
         accent,
       ),
-      darkTheme: buildLarkTheme(
-        LarkPalette.resolve(accent, Brightness.dark),
+      darkTheme: buildPhoenixTheme(
+        PhoenixPalette.resolve(accent, Brightness.dark),
         accent,
       ),
       themeMode: _controller.themeMode,
@@ -281,7 +317,7 @@ class _LarkPlayerAppState extends State<LarkPlayerApp> {
           // theme/accent changes.
           ListenableBuilder(
             listenable: _controller,
-            builder: (context, _) => LarkShell(controller: _controller),
+            builder: (context, _) => PhoenixShell(controller: _controller),
           ),
           if (_splashVisible)
             IgnorePointer(
@@ -304,87 +340,106 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0C1E16), Color(0xFF16271F), Color(0xFF0E2E1F)],
-        ),
+    // The splash sits in the home Stack ABOVE the shell's Material, so
+    // there is no ambient DefaultTextStyle: Text widgets fell back to
+    // Flutter's debug default (monospace, 48px, YELLOW UNDERLINE),
+    // which is where the yellow lines under the splash texts came
+    // from. Provide a real ambient style (the splash texts carry
+    // their own sizes/colors on top of it).
+    return DefaultTextStyle(
+      style: const TextStyle(
+        fontFamily: kUiFont,
+        decoration: TextDecoration.none,
+        color: Color(0xFFF0FBF6),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: -160,
-            bottom: -220,
-            child: Container(
-              width: 620,
-              height: 620,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF15E082).withValues(alpha: 0.16),
-                    const Color(0xFF15E082).withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-            ),
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0C1E16), Color(0xFF16271F), Color(0xFF0E2E1F)],
           ),
-          Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const LarkBird(size: 104, glow: true),
-                const SizedBox(height: 26),
-                LarkWordmark(height: 34, color: const Color(0xFFF0FBF6)),
-                const SizedBox(height: 14),
-                Text(
-                  'W I N D O W S   E D I T I O N',
-                  style: TextStyle(
-                    fontSize: 9,
-                    letterSpacing: 3.4,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFFF0FBF6).withValues(alpha: 0.36),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              left: -160,
+              bottom: -220,
+              child: Container(
+                width: 620,
+                height: 620,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF15E082).withValues(alpha: 0.16),
+                      const Color(0xFF15E082).withValues(alpha: 0.0),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 28,
-            child: Text(
-              'Your music. Your way.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: kDisplayFont,
-                fontSize: 13,
-                letterSpacing: 0.6,
-                color: const Color(0xFFF0FBF6).withValues(alpha: 0.30),
               ),
             ),
-          ),
-        ],
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const PhoenixBird(size: 104, glow: true),
+                  const SizedBox(height: 26),
+                  PhoenixWordmark(height: 34, color: const Color(0xFFF0FBF6)),
+                  const SizedBox(height: 14),
+                  Text(
+                    'W I N D O W S   E D I T I O N',
+                    style: TextStyle(
+                      fontSize: 9,
+                      letterSpacing: 3.4,
+                      fontWeight: FontWeight.w600,
+                      // Explicit none: the splash subtree has no Material
+                      // ancestor, and the inherited ambient style could
+                      // otherwise paint a yellow underline under every
+                      // splash text (reported on the loading screen).
+                      decoration: TextDecoration.none,
+                      color: const Color(0xFFF0FBF6).withValues(alpha: 0.36),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 28,
+              child: Text(
+                'Your music. Your way.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: kDisplayFont,
+                  fontSize: 13,
+                  letterSpacing: 0.6,
+                  decoration: TextDecoration.none,
+                  color: const Color(0xFFF0FBF6).withValues(alpha: 0.30),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class LarkShell extends StatefulWidget {
-  const LarkShell({super.key, required this.controller});
+class PhoenixShell extends StatefulWidget {
+  const PhoenixShell({super.key, required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
-  State<LarkShell> createState() => _LarkShellState();
+  State<PhoenixShell> createState() => _PhoenixShellState();
 }
 
-class _LarkShellState extends State<LarkShell> {
-  final FocusNode _focusNode = FocusNode(debugLabel: 'Lark shortcuts');
+class _PhoenixShellState extends State<PhoenixShell> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'Phoenix shortcuts');
 
-  LarkController get controller => widget.controller;
+  PhoenixController get controller => widget.controller;
 
   @override
   void initState() {
@@ -512,7 +567,7 @@ class _LarkShellState extends State<LarkShell> {
         controller.openPlayer(tab: 1);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.keyE:
-        showLarkEqualizerDialog(context, controller);
+        showPhoenixEqualizerDialog(context, controller);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowLeft:
         if (repeat) return KeyEventResult.ignored;
@@ -533,8 +588,8 @@ class _LarkShellState extends State<LarkShell> {
     }
   }
 
-  void _openEqualizer() => showLarkEqualizerDialog(context, controller);
-  void _openSleepTimer() => showLarkSleepTimerDialog(context, controller);
+  void _openEqualizer() => showPhoenixEqualizerDialog(context, controller);
+  void _openSleepTimer() => showPhoenixSleepTimerDialog(context, controller);
 
   void _openPlayer([int tab = 0]) => controller.openPlayer(tab: tab);
 
@@ -615,7 +670,7 @@ class _LarkShellState extends State<LarkShell> {
       return _sidebarCache!;
     }
     _sidebarCacheKey = key;
-    return _sidebarCache = LarkSidebar(
+    return _sidebarCache = PhoenixSidebar(
       controller: controller,
       rail: rail,
       onEqualizer: _openEqualizer,
@@ -659,8 +714,8 @@ class _LarkShellState extends State<LarkShell> {
       );
     }
 
-    const e = 8.0;
-    const c = 14.0;
+    const e = 10.0;
+    const c = 16.0;
     return [
       handle(
         left: 0,
@@ -749,14 +804,14 @@ class _LarkShellState extends State<LarkShell> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
 
     if (controller.miniMode) {
       return Focus(
         focusNode: _focusNode,
         autofocus: true,
         child: Scaffold(
-          backgroundColor: lark.bgMain,
+          backgroundColor: phoenix.bgMain,
           body: CompactPlayer(
             controller: controller,
             onExpand: _toggleMiniMode,
@@ -769,7 +824,7 @@ class _LarkShellState extends State<LarkShell> {
       focusNode: _focusNode,
       autofocus: true,
       child: Scaffold(
-        backgroundColor: lark.bgMain,
+        backgroundColor: phoenix.bgMain,
         body: LayoutBuilder(
           builder: (context, constraints) {
             final rail = _sidebarRail || constraints.maxWidth < 1120;
@@ -801,17 +856,17 @@ class _LarkShellState extends State<LarkShell> {
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
-                                  colors: lark.isDark
+                                  colors: phoenix.isDark
                                       ? [
                                           Color.alphaBlend(
-                                            lark.brandContent.withValues(
+                                            phoenix.brandContent.withValues(
                                               alpha: 0.025,
                                             ),
-                                            lark.bgMain,
+                                            phoenix.bgMain,
                                           ),
-                                          lark.bgMain,
+                                          phoenix.bgMain,
                                         ]
-                                      : [lark.bgOverlay, lark.bgMain],
+                                      : [phoenix.bgOverlay, phoenix.bgMain],
                                 ),
                               ),
                               child: Column(

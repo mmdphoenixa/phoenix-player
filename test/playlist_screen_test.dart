@@ -14,7 +14,7 @@ void main() {
       'auto_scan': false,
     });
 
-    await tester.pumpWidget(const LarkPlayerApp());
+    await tester.pumpWidget(const PhoenixPlayerApp());
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 1800));
     await tester.pump(const Duration(milliseconds: 600));

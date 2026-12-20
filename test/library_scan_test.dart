@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
 
 ScannedSong scanned(
   String filePath, {
@@ -46,7 +46,7 @@ class FakeScanner {
 void main() {
   test('scanLibraryFolders is a no-op without configured folders', () async {
     final fake = FakeScanner([]);
-    final controller = LarkController(scanFn: fake.call);
+    final controller = PhoenixController(scanFn: fake.call);
     addTearDown(controller.dispose);
 
     final songs = await controller.scanLibraryFolders();
@@ -59,20 +59,20 @@ void main() {
   });
 
   test('addMusicFolder scans, merges into library/queue and albums', () async {
-    const folder = r'C:\LarkTestAlpha';
+    const folder = r'C:\PhoenixTestAlpha';
     final fake = FakeScanner([
       scanned(
-        r'C:\LarkTestAlpha\Local Artist - Older.mp3',
+        r'C:\PhoenixTestAlpha\Local Artist - Older.mp3',
         modified: DateTime(2025, 5, 1),
       ),
       scanned(
-        r'C:\LarkTestAlpha\Local Artist - Newer.mp3',
+        r'C:\PhoenixTestAlpha\Local Artist - Newer.mp3',
         modified: DateTime(2026, 6, 1),
       ),
       // Duplicate path must be de-duplicated.
-      scanned(r'C:\LarkTestAlpha\Local Artist - Newer.mp3'),
+      scanned(r'C:\PhoenixTestAlpha\Local Artist - Newer.mp3'),
     ]);
-    final controller = LarkController(scanFn: fake.call);
+    final controller = PhoenixController(scanFn: fake.call);
     addTearDown(controller.dispose);
     expect(controller.current, isNull);
 
@@ -99,19 +99,19 @@ void main() {
   });
 
   test('rescan replaces the local library and drops vanished tracks', () async {
-    const folder = r'C:\LarkTestBeta';
+    const folder = r'C:\PhoenixTestBeta';
     final fake = FakeScanner([
-      scanned(r'C:\LarkTestBeta\one.mp3'),
-      scanned(r'C:\LarkTestBeta\two.mp3'),
+      scanned(r'C:\PhoenixTestBeta\one.mp3'),
+      scanned(r'C:\PhoenixTestBeta\two.mp3'),
     ]);
-    final controller = LarkController(scanFn: fake.call);
+    final controller = PhoenixController(scanFn: fake.call);
     addTearDown(controller.dispose);
 
     await controller.addMusicFolder(folder);
     expect(controller.localSongCount, 2);
 
     // The second file disappears from disk; a rescan must drop it.
-    fake.result = [scanned(r'C:\LarkTestBeta\one.mp3')];
+    fake.result = [scanned(r'C:\PhoenixTestBeta\one.mp3')];
     await controller.scanLibraryFolders();
 
     expect(controller.localSongCount, 1);
@@ -123,12 +123,12 @@ void main() {
   });
 
   test('removeMusicFolder drops its tracks from library and queue', () async {
-    const folder = r'C:\LarkTestGamma';
+    const folder = r'C:\PhoenixTestGamma';
     final fake = FakeScanner([
-      scanned(r'C:\LarkTestGamma\sub\deep.mp3'),
-      scanned(r'C:\LarkTestGamma\song.mp3'),
+      scanned(r'C:\PhoenixTestGamma\sub\deep.mp3'),
+      scanned(r'C:\PhoenixTestGamma\song.mp3'),
     ]);
-    final controller = LarkController(scanFn: fake.call);
+    final controller = PhoenixController(scanFn: fake.call);
     addTearDown(controller.dispose);
 
     await controller.addMusicFolder(folder);
@@ -144,9 +144,9 @@ void main() {
   });
 
   test('derived collections are cached until the library changes', () async {
-    const folder = r'C:\LarkTestDelta';
-    final fake = FakeScanner([scanned(r'C:\LarkTestDelta\song.mp3')]);
-    final controller = LarkController(scanFn: fake.call);
+    const folder = r'C:\PhoenixTestDelta';
+    final fake = FakeScanner([scanned(r'C:\PhoenixTestDelta\song.mp3')]);
+    final controller = PhoenixController(scanFn: fake.call);
     addTearDown(controller.dispose);
 
     await controller.addMusicFolder(folder);
@@ -173,11 +173,11 @@ void main() {
   });
 
   test('folder watcher rescans after filesystem events', () async {
-    const folder = r'C:\LarkWatchTest';
+    const folder = r'C:\PhoenixWatchTest';
     final events = StreamController<String>();
     addTearDown(events.close);
-    final fake = FakeScanner([scanned(r'C:\LarkWatchTest\one.mp3')]);
-    final controller = LarkController(
+    final fake = FakeScanner([scanned(r'C:\PhoenixWatchTest\one.mp3')]);
+    final controller = PhoenixController(
       scanFn: fake.call,
       watchFn: (_) => events.stream,
       libraryWatchDebounce: const Duration(milliseconds: 20),
@@ -190,11 +190,11 @@ void main() {
 
     // A new file appears on disk; the watcher must pick it up by itself.
     fake.result = [
-      scanned(r'C:\LarkWatchTest\one.mp3'),
-      scanned(r'C:\LarkWatchTest\two.mp3'),
+      scanned(r'C:\PhoenixWatchTest\one.mp3'),
+      scanned(r'C:\PhoenixWatchTest\two.mp3'),
     ];
     final callsBefore = fake.calls;
-    events.add(r'C:\LarkWatchTest\two.mp3');
+    events.add(r'C:\PhoenixWatchTest\two.mp3');
     await Future<void>.delayed(const Duration(milliseconds: 250));
 
     expect(fake.calls, greaterThan(callsBefore));
@@ -203,9 +203,9 @@ void main() {
     // Turning auto-scan off stops watching and ignores further events.
     controller.setAutoScan(false);
     expect(controller.isWatchingLibrary, isFalse);
-    fake.result = [scanned(r'C:\LarkWatchTest\one.mp3')];
+    fake.result = [scanned(r'C:\PhoenixWatchTest\one.mp3')];
     final callsAfterStop = fake.calls;
-    events.add(r'C:\LarkWatchTest\one.mp3');
+    events.add(r'C:\PhoenixWatchTest\one.mp3');
     await Future<void>.delayed(const Duration(milliseconds: 120));
     expect(fake.calls, callsAfterStop);
   });

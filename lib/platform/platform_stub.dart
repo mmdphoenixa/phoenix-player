@@ -44,6 +44,8 @@ Future<void> startWindowResize(String edge) async {}
 
 Future<void> startWindowDrag() async {}
 
+Future<void> openExternalUrl(String url) async {}
+
 Future<void> closeWindow() async {}
 
 Future<void> installWindowCloseHook(void Function() onClose) async {}

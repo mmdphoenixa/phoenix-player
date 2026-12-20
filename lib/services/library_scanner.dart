@@ -66,6 +66,18 @@ class LibraryScanner {
   static Map<String, Map<String, dynamic>>? _diskCache;
   static Timer? _diskCacheSaveTimer;
 
+  /// Disk-cache format version, stored under a reserved key in the
+  /// cache file itself. Bumped when the meaning of cached fields
+  /// changes (v2: container-sniffing parser + built-in-first duration
+  /// preference — v1 entries can hold bogus durations for misnamed
+  /// files, e.g. an M4A payload named .mp3 cached at ~2x its real
+  /// length; v3: MP4 walker no longer recurses into leaf payloads —
+  /// v2 could still contain bitrate-estimate durations for M4A files
+  /// whose parse overflowed the stack). A mismatch discards all
+  /// entries for one clean reparse.
+  static const _diskCacheVersion = 3;
+  static const _diskCacheVersionKey = '__phoenix_cache_version__';
+
   /// Loads the disk cache without blocking the UI isolate: the file
   /// read is async and the JSON decode (potentially megabytes for large
   /// libraries) runs in a worker isolate via compute(), falling back to
@@ -92,6 +104,12 @@ class LibraryScanner {
     } catch (_) {
       // Corrupt/unreadable cache: start empty, it rewrites itself.
     }
+    // Version gate (see _diskCacheVersion): stale-format entries are
+    // dropped once so every file is re-parsed with current logic.
+    if (cache.remove(_diskCacheVersionKey)?['version'] != _diskCacheVersion) {
+      cache.clear();
+    }
+    cache[_diskCacheVersionKey] = {'version': _diskCacheVersion};
     return _diskCache = cache;
   }
 
@@ -228,41 +246,58 @@ class LibraryScanner {
     );
     if (diskCache.length != beforeDiskCount) _scheduleDiskCacheSave();
 
-    // Parse only new/changed files, in batches on a worker isolate
+    // Parse only new/changed files, in batches on worker isolates
     // (Dopamine runs indexing in a Node worker thread for the same
-    // reason: tag parsing must not block the UI isolate). Falls back to
-    // synchronous parsing if the isolate cannot run (e.g. some test
-    // environments).
+    // reason: tag parsing must not block the UI isolate). Batches run
+    // up to 4 concurrently — parsing is CPU/IO work that parallelizes
+    // cleanly across cores, and serial batches made a cold first scan
+    // (hundreds of picture-carrying files are re-parsed every launch,
+    // since the disk cache deliberately stores no picture bytes) take
+    // seconds. Falls back to synchronous parsing if isolates cannot
+    // run (e.g. some test environments).
     const batchSize = 32;
-    for (var i = 0; i < toParse.length; i += batchSize) {
-      final batch = toParse.sublist(i, math.min(i + batchSize, toParse.length));
-      List<ScannedSong> results;
-      try {
-        results = await compute(_extractMetadataBatch, batch);
-      } catch (_) {
-        results = _extractMetadataBatch(batch);
+    const maxConcurrentBatches = 4;
+    final batches = [
+      for (var i = 0; i < toParse.length; i += batchSize)
+        toParse.sublist(i, math.min(i + batchSize, toParse.length)),
+    ];
+    for (var start = 0; start < batches.length; start += maxConcurrentBatches) {
+      final chunk = batches.sublist(
+        start,
+        math.min(start + maxConcurrentBatches, batches.length),
+      );
+      final resultsList = await Future.wait(
+        chunk.map((batch) async {
+          try {
+            return await compute(_extractMetadataBatch, batch);
+          } catch (_) {
+            return _extractMetadataBatch(batch);
+          }
+        }),
+      );
+      for (final results in resultsList) {
+        for (final song in results) {
+          byPath[song.filePath] = song;
+          _metadataCache[song.filePath] = (
+            size: song.fileSize,
+            modified: song.modifiedTime,
+            song: song,
+          );
+          diskCache[song.filePath] = {
+            'size': song.fileSize,
+            'modifiedMs': song.modifiedTime.millisecondsSinceEpoch,
+            'title': song.title,
+            'artist': song.artist,
+            'album': song.album,
+            'durationMs': song.duration.inMilliseconds,
+            'trackNo': song.trackNo,
+            'year': song.year,
+            'hasPicture':
+                song.pictureBytes != null && song.pictureBytes!.isNotEmpty,
+          };
+        }
+        if (results.isNotEmpty) _scheduleDiskCacheSave();
       }
-      for (final song in results) {
-        byPath[song.filePath] = song;
-        _metadataCache[song.filePath] = (
-          size: song.fileSize,
-          modified: song.modifiedTime,
-          song: song,
-        );
-        diskCache[song.filePath] = {
-          'size': song.fileSize,
-          'modifiedMs': song.modifiedTime.millisecondsSinceEpoch,
-          'title': song.title,
-          'artist': song.artist,
-          'album': song.album,
-          'durationMs': song.duration.inMilliseconds,
-          'trackNo': song.trackNo,
-          'year': song.year,
-          'hasPicture':
-              song.pictureBytes != null && song.pictureBytes!.isNotEmpty,
-        };
-      }
-      if (results.isNotEmpty) _scheduleDiskCacheSave();
     }
 
     // Preserve discovery order.
@@ -402,9 +437,16 @@ class LibraryScanner {
     return (cleaned == null || cleaned.isEmpty) ? null : cleaned;
   }
 
-  /// Reads embedded tags: the `audio_metadata_reader` package first
-  /// (battle-tested container parsers), then the built-in
-  /// [AudioMetadataParser] for anything it misses (raw AAC, Opus, …).
+  /// Reads embedded tags: the built-in [AudioMetadataParser] first
+  /// (bounded head/tail reads only), then the
+  /// `audio_metadata_reader` package for anything it misses (raw AAC,
+  /// Opus, APE tags, …). Built-in-first is both faster (most files
+  /// never touch the package's detector chain) and more accurate for
+  /// durations: the package falls back to a first-frame-bitrate
+  /// estimate for MP3s without a Xing frame count — up to ~2x off on
+  /// VBR files — while the built-in parser uses Xing/Info frame
+  /// counts, sampled-frame extrapolation, and container headers
+  /// (mvhd/STREAMINFO/data chunk).
   static AudioMetadataInfo? _readWithPackage(File file) {
     try {
       final m = amr.readMetadata(file, getImage: true);
@@ -437,35 +479,11 @@ class LibraryScanner {
     }
   }
 
-  static AudioMetadataInfo _mergeInfo(
-    AudioMetadataInfo primary,
-    AudioMetadataInfo fallback,
-  ) => AudioMetadataInfo(
-    title: primary.title ?? fallback.title,
-    artist: primary.artist ?? fallback.artist,
-    album: primary.album ?? fallback.album,
-    trackNo: primary.trackNo ?? fallback.trackNo,
-    year: primary.year ?? fallback.year,
-    duration: primary.duration ?? fallback.duration,
-    pictureBytes: primary.pictureBytes ?? fallback.pictureBytes,
-  );
-
   static AudioMetadataInfo _readEmbeddedMetadataSync(File file, int fileSize) {
     if (fileSize <= 0) return const AudioMetadataInfo();
 
-    final fromPackage = _readWithPackage(file);
-    // Only skip the built-in parser when the package produced a complete
-    // record; partial results (e.g. a WAV parser that misses the album
-    // tag) are merged with the fallback below.
-    final packageComplete =
-        fromPackage != null &&
-        fromPackage.title != null &&
-        fromPackage.artist != null &&
-        fromPackage.album != null &&
-        fromPackage.duration != null;
-    if (packageComplete) return fromPackage;
-
     RandomAccessFile? raf;
+    AudioMetadataInfo? fromPackage;
     try {
       raf = file.openSync();
       final ext = p.extension(file.path).toLowerCase();
@@ -493,12 +511,25 @@ class LibraryScanner {
         id3Tag = raf.readSync(readLen);
       }
 
+      // Locate the MP4 moov box by extension OR by the ftyp magic at
+      // offset 4: MP4 payloads are frequently saved with other audio
+      // extensions (notably .mp3), and the parser dispatches on the
+      // same magic (see AudioMetadataParser.parse).
+      final looksLikeMp4 =
+          ext == '.m4a' ||
+          ext == '.mp4' ||
+          ext == '.alac' ||
+          (head.length >= 8 &&
+              head[4] == 0x66 &&
+              head[5] == 0x74 &&
+              head[6] == 0x79 &&
+              head[7] == 0x70);
       Uint8List? moov;
-      if (ext == '.m4a' || ext == '.mp4' || ext == '.alac') {
+      if (looksLikeMp4) {
         moov = _readMp4MoovSync(raf, fileSize);
       }
 
-      final fallback = AudioMetadataParser.parse(
+      final builtin = AudioMetadataParser.parse(
         head: head,
         tail: tail,
         fileSize: fileSize,
@@ -506,7 +537,32 @@ class LibraryScanner {
         id3Tag: id3Tag,
         mp4Moov: moov,
       );
-      return fromPackage == null ? fallback : _mergeInfo(fromPackage, fallback);
+      // Complete built-in record: skip the package entirely. This is
+      // the common case, and avoiding the package's detector chain +
+      // second ID3/picture parse is a meaningful part of scan time.
+      final builtinComplete =
+          builtin.title != null &&
+          builtin.artist != null &&
+          builtin.album != null &&
+          builtin.duration != null &&
+          builtin.duration! > Duration.zero;
+      if (builtinComplete) return builtin;
+
+      fromPackage = _readWithPackage(file);
+      if (fromPackage == null) return builtin;
+      // Merge: the package fills text/picture gaps (APE tags, raw AAC,
+      // Opus, …), but a built-in duration wins over the package's —
+      // see the doc above for the VBR first-frame-bitrate issue.
+      final pkg = fromPackage;
+      return AudioMetadataInfo(
+        title: pkg.title ?? builtin.title,
+        artist: pkg.artist ?? builtin.artist,
+        album: pkg.album ?? builtin.album,
+        trackNo: pkg.trackNo ?? builtin.trackNo,
+        year: pkg.year ?? builtin.year,
+        duration: builtin.duration ?? pkg.duration,
+        pictureBytes: pkg.pictureBytes ?? builtin.pictureBytes,
+      );
     } catch (e) {
       dev.log('Error reading tags from ${file.path}: $e');
       return fromPackage ?? const AudioMetadataInfo();

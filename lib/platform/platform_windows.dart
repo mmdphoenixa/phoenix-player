@@ -220,6 +220,66 @@ Future<void> startWindowResize(String edge) async {
   }
 }
 
+/// Opens [url] in the user's default browser via ShellExecuteW.
+/// Best-effort: failures are swallowed (no browser association, FFI
+/// unavailable) rather than surfacing an error for a social link tap.
+Future<void> openExternalUrl(String url) async {
+  try {
+    final shell32 = ffi.DynamicLibrary.open('shell32.dll');
+    final msvcrt = ffi.DynamicLibrary.open('msvcrt.dll');
+    final malloc = msvcrt
+        .lookupFunction<
+          ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
+          ffi.Pointer<ffi.Void> Function(int)
+        >('malloc');
+    final free = msvcrt
+        .lookupFunction<
+          ffi.Void Function(ffi.Pointer<ffi.Void>),
+          void Function(ffi.Pointer<ffi.Void>)
+        >('free');
+    final shellExecuteW = shell32
+        .lookupFunction<
+          ffi.IntPtr Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Uint16>,
+            ffi.Pointer<ffi.Uint16>,
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Void>,
+            ffi.Int32,
+          ),
+          int Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Uint16>,
+            ffi.Pointer<ffi.Uint16>,
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Void>,
+            int,
+          )
+        >('ShellExecuteW');
+
+    ffi.Pointer<ffi.Uint16> utf16(String s) {
+      final ptr = malloc((s.length + 1) * 2).cast<ffi.Uint16>();
+      for (var i = 0; i < s.length; i++) {
+        ptr[i] = s.codeUnitAt(i);
+      }
+      ptr[s.length] = 0;
+      return ptr;
+    }
+
+    final operation = utf16('open');
+    final file = utf16(url);
+    try {
+      // SW_SHOW = 5. Return value > 32 means success; ignored here.
+      shellExecuteW(ffi.nullptr, operation, file, ffi.nullptr, ffi.nullptr, 5);
+    } finally {
+      free(operation.cast<ffi.Void>());
+      free(file.cast<ffi.Void>());
+    }
+  } catch (_) {
+    // Best-effort: a social link must never crash the settings page.
+  }
+}
+
 /// Current window bounds, or null when unavailable (tests/web).
 Future<({double x, double y, double w, double h, bool maximized})?>
 getWindowBounds() async {

@@ -18,7 +18,7 @@ void main() {
       'auto_scan': false,
     });
 
-    await tester.pumpWidget(const LarkPlayerApp());
+    await tester.pumpWidget(const PhoenixPlayerApp());
     // Let services initialize and the splash screen (1700ms) fade away.
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 1800));

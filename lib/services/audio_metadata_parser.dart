@@ -23,7 +23,7 @@ class AudioMetadataInfo {
   final Uint8List? pictureBytes;
 }
 
-/// Pure-Dart tag/header parser for the formats Lark scans.
+/// Pure-Dart tag/header parser for the formats Phoenix scans.
 ///
 /// Durations are exact where the container carries them (FLAC STREAMINFO,
 /// WAV/AIFF fmt chunks, MP4 mvhd, OGG granule positions, MP3 Xing header)
@@ -45,7 +45,12 @@ class AudioMetadataParser {
     Uint8List? id3Tag,
     Uint8List? mp4Moov,
   }) {
-    final ext = extension.toLowerCase();
+    // Dispatch on the actual container when the header identifies one:
+    // files are routinely misnamed (e.g. MP4/M4A payloads saved as
+    // .mp3 — the scanner's package parser sniffed those correctly,
+    // but the built-in parser used to hunt for MP3 frames inside MP4
+    // data and invent a bogus duration).
+    final ext = _sniffedExtension(head) ?? extension.toLowerCase();
     return switch (ext) {
       '.mp3' => _parseMp3(head, tail, fileSize, id3Tag),
       '.flac' => _merge(
@@ -63,6 +68,26 @@ class AudioMetadataParser {
       ),
       _ => const AudioMetadataInfo(),
     };
+  }
+
+  /// Container type from the leading magic bytes of [head], or null
+  /// when the header is inconclusive (extension dispatch then applies).
+  static String? _sniffedExtension(Uint8List head) {
+    bool startsWith(String magic, [int offset = 0]) {
+      if (head.length < offset + magic.length) return false;
+      for (var i = 0; i < magic.length; i++) {
+        if (head[offset + i] != magic.codeUnitAt(i)) return false;
+      }
+      return true;
+    }
+
+    if (startsWith('ftyp', 4)) return '.m4a';
+    if (startsWith('fLaC')) return '.flac';
+    if (startsWith('OggS')) return '.ogg';
+    if (startsWith('RIFF')) return '.wav';
+    if (startsWith('FORM')) return '.aiff';
+    if (startsWith('ID3')) return '.mp3';
+    return null;
   }
 
   // -------------------------------------------------------------------------
@@ -813,7 +838,27 @@ class AudioMetadataParser {
         }
         return;
       }
-      // Recurse (meta is a FullBox: 4 bytes of version/flags first).
+      // Recurse ONLY into known container boxes: leaf payloads (sample
+      // tables, free-space, …) are arbitrary bytes, and interpreting
+      // them as nested boxes recurses thousands of levels deep until
+      // stack overflow (observed on real M4A files). ilst entries
+      // (©nam, covr, …) are containers by position: their parent is
+      // ilst. meta is a FullBox: 4 bytes of version/flags first.
+      const containers = {
+        'moov',
+        'trak',
+        'mdia',
+        'minf',
+        'stbl',
+        'udta',
+        'meta',
+        'ilst',
+        'edts',
+        'dinf',
+      };
+      final isContainer =
+          containers.contains(type) || (path.isNotEmpty && path.last == 'ilst');
+      if (!isContainer || current.length > 12) return;
       final childrenStart = type == 'meta' ? payloadStart + 4 : payloadStart;
       if (childrenStart < payloadEnd) {
         _walkBoxes(moov, childrenStart, payloadEnd, (childType, s, e) {

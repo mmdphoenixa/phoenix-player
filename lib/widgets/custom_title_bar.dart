@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
-import '../theme/lark_theme.dart';
+import '../theme/phoenix_theme.dart';
 
 /// Custom title bar for frameless window with window controls.
 class CustomTitleBar extends StatefulWidget {
@@ -66,7 +66,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
 
     return Material(
       color: Colors.transparent,
@@ -75,9 +75,11 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         decoration: BoxDecoration(
           // Matches the sidebar chrome (deep accent shade in dark mode);
           // chromeBg already resolves to bgMain in light mode.
-          color: lark.chromeBg.withValues(alpha: 0.95),
+          color: phoenix.chromeBg.withValues(alpha: 0.95),
           border: Border(
-            bottom: BorderSide(color: lark.contentMain.withValues(alpha: 0.06)),
+            bottom: BorderSide(
+              color: phoenix.contentMain.withValues(alpha: 0.06),
+            ),
           ),
         ),
         child: Row(
@@ -89,7 +91,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                   icon: const Icon(Icons.menu_rounded, size: 20),
                   onPressed: widget.onMenuPressed,
                   tooltip: 'Menu',
-                  color: lark.contentMain,
+                  color: phoenix.contentMain,
                 ),
               )
             else
@@ -105,7 +107,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1.2,
-                      color: lark.contentSoft,
+                      color: phoenix.contentSoft,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -223,7 +225,7 @@ class _ControlButtonState extends State<_ControlButton> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
 
     return Tooltip(
       message: widget.tooltip,
@@ -243,7 +245,7 @@ class _ControlButtonState extends State<_ControlButton> {
                 color: widget.isClose && _hovered
                     ? const Color(0xFFE81123)
                     : _hovered
-                    ? lark.contentMain.withValues(alpha: 0.1)
+                    ? phoenix.contentMain.withValues(alpha: 0.1)
                     : Colors.transparent,
               ),
               child: Icon(
@@ -251,7 +253,7 @@ class _ControlButtonState extends State<_ControlButton> {
                 size: widget.isClose ? 12 : 14,
                 color: widget.isClose && _hovered
                     ? Colors.white
-                    : lark.contentMain,
+                    : phoenix.contentMain,
               ),
             ),
           ),

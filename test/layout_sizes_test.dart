@@ -8,8 +8,8 @@ import 'package:phoenix_player/screens/music_screen.dart';
 import 'package:phoenix_player/screens/playlists_screen.dart';
 import 'package:phoenix_player/screens/settings_screen.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 
 /// Layout regression at small window sizes for the four main screens.
 ///
@@ -17,11 +17,11 @@ import 'package:phoenix_player/theme/lark_theme.dart';
 /// is 900px (rail sidebar 78px once collapsed), so bare-screen widths
 /// here are window-minus-rail (822 for the 900px minimum, 562 for a
 /// 640px below-minimum robustness check). Heights use 560/480.
-Future<({LarkController controller, Directory dir})> _setup(
+Future<({PhoenixController controller, Directory dir})> _setup(
   WidgetTester tester,
 ) async {
   return (await tester.runAsync(() async {
-    final dir = await Directory.systemTemp.createTemp('lark_layout_test_');
+    final dir = await Directory.systemTemp.createTemp('phoenix_layout_test_');
     final paths = <String>[];
     for (var i = 1; i <= 3; i++) {
       final audio = File(p.join(dir.path, 'song$i.mp3'));
@@ -45,7 +45,7 @@ Future<({LarkController controller, Directory dir})> _setup(
       modifiedTime: DateTime(2026, 1, 1),
     );
     final songs = [scanned(0), scanned(1), scanned(2)];
-    final controller = LarkController(scanFn: (_) async => songs);
+    final controller = PhoenixController(scanFn: (_) async => songs);
     await controller.addMusicFolder(dir.path);
     // A user playlist so the overview grid/detail have content.
     final playlist = controller.createUserPlaylist('My Favourites Mix');
@@ -55,9 +55,9 @@ Future<({LarkController controller, Directory dir})> _setup(
 }
 
 Widget _app(Widget child) {
-  final palette = LarkPalette.resolve(LarkAccent.green, Brightness.dark);
+  final palette = PhoenixPalette.resolve(PhoenixAccent.green, Brightness.dark);
   return MaterialApp(
-    theme: buildLarkTheme(palette, LarkAccent.green),
+    theme: buildPhoenixTheme(palette, PhoenixAccent.green),
     home: Scaffold(body: child),
   );
 }

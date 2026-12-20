@@ -4,8 +4,8 @@ import 'package:silky_scroll/silky_scroll.dart';
 
 import '../data/library.dart';
 import '../services/settings_service.dart';
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
@@ -17,7 +17,7 @@ const _folderSortOptions = ['Name', 'Most songs', 'Path'];
 class MusicScreen extends StatefulWidget {
   const MusicScreen({super.key, required this.controller, this.active = true});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   /// False when mounted offscreen in the shell's IndexedStack: skip
   /// building content entirely (tab/sort state and scroll position are
@@ -65,7 +65,7 @@ class _MusicScreenState extends State<MusicScreen> {
     SettingsService.instance.setSortFor(section, index);
   }
 
-  LarkController get controller => widget.controller;
+  PhoenixController get controller => widget.controller;
 
   // Sorted-list cache: re-sorting the whole library on every rebuild (the
   // shell rebuilds on controller changes) caused visible lag. Keyed by sort
@@ -354,7 +354,7 @@ class _MusicScreenState extends State<MusicScreen> {
   @override
   Widget build(BuildContext context) {
     if (!widget.active) return const SizedBox.shrink();
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final artists = controller.allArtists;
     final albums = controller.allAlbums;
     final folderEntries = _folderEntries();
@@ -376,25 +376,25 @@ class _MusicScreenState extends State<MusicScreen> {
           subtitle:
               '${controller.allSongs.length} songs · ${albums.length} albums · ${artists.length} artists',
           actions: [
-            LarkIconButton(
+            PhoenixIconButton(
               icon: Icons.search_rounded,
               tooltip: 'Search (Ctrl F)',
               onTap: controller.openSearch,
             ),
-            LarkIconButton(
+            PhoenixIconButton(
               icon: Icons.refresh_rounded,
               tooltip: 'Rescan library',
               onTap: () async {
                 await controller.scanLibraryFolders();
                 if (!context.mounted) return;
-                showLarkSnack(
+                showPhoenixSnack(
                   context,
                   'Library is up to date · ${controller.allSongs.length} songs',
                   icon: Icons.check_circle_rounded,
                 );
               },
             ),
-            LarkButton(
+            PhoenixButton(
               label: 'Play all',
               icon: Icons.play_arrow_rounded,
               height: 40,
@@ -493,7 +493,7 @@ class _MusicScreenState extends State<MusicScreen> {
           },
         ),
         const SizedBox(height: 18),
-        Container(height: 1, color: lark.hairline),
+        Container(height: 1, color: phoenix.hairline),
         const SizedBox(height: 18),
       ],
     );
@@ -585,7 +585,7 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => Material(
         color: Colors.transparent,
@@ -600,9 +600,9 @@ class _TabButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
             decoration: BoxDecoration(
               color: selected
-                  ? lark.contentMain.withValues(alpha: 0.08)
+                  ? phoenix.contentMain.withValues(alpha: 0.08)
                   : hovered
-                  ? lark.contentMain.withValues(alpha: 0.04)
+                  ? phoenix.contentMain.withValues(alpha: 0.04)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(10),
             ),
@@ -613,7 +613,7 @@ class _TabButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? lark.contentMain : lark.contentSoft,
+                    color: selected ? phoenix.contentMain : phoenix.contentSoft,
                   ),
                 ),
                 const SizedBox(width: 7),
@@ -622,7 +622,9 @@ class _TabButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
-                    color: selected ? lark.brandContent : lark.contentWeak,
+                    color: selected
+                        ? phoenix.brandContent
+                        : phoenix.contentWeak,
                   ),
                 ),
               ],
@@ -643,14 +645,14 @@ class _EmptyTabState extends StatelessWidget {
     required this.subtitle,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final IconData icon;
   final String title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 36, 0, 48),
       child: Center(
@@ -661,9 +663,9 @@ class _EmptyTabState extends StatelessWidget {
               height: 64,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: lark.contentMain.withValues(alpha: 0.05),
+                color: phoenix.contentMain.withValues(alpha: 0.05),
               ),
-              child: Icon(icon, size: 28, color: lark.contentWeak),
+              child: Icon(icon, size: 28, color: phoenix.contentWeak),
             ),
             const SizedBox(height: 16),
             Text(
@@ -671,17 +673,17 @@ class _EmptyTabState extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: lark.contentMain,
+                color: phoenix.contentMain,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: lark.contentSoft),
+              style: TextStyle(fontSize: 12.5, color: phoenix.contentSoft),
             ),
             const SizedBox(height: 18),
-            LarkButton(
+            PhoenixButton(
               label: 'Add music folder',
               icon: Icons.folder_open_rounded,
               height: 40,
@@ -702,13 +704,13 @@ class _SongsTab extends StatelessWidget {
     required this.sortLabel,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final List<Song> songs;
   final String sortLabel;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     if (songs.isEmpty) {
       return SliverToBoxAdapter(
         child: _EmptyTabState(
@@ -729,7 +731,7 @@ class _SongsTab extends StatelessWidget {
             children: [
               Text(
                 '${songs.length} songs',
-                style: TextStyle(fontSize: 11.5, color: lark.contentWeak),
+                style: TextStyle(fontSize: 11.5, color: phoenix.contentWeak),
               ),
               const SizedBox(width: 10),
               Container(
@@ -737,16 +739,16 @@ class _SongsTab extends StatelessWidget {
                 height: 3,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: lark.contentWeak,
+                  color: phoenix.contentWeak,
                 ),
               ),
               const SizedBox(width: 10),
               Text(
                 formatLongDuration(controller.libraryTotalDuration),
-                style: TextStyle(fontSize: 11.5, color: lark.contentWeak),
+                style: TextStyle(fontSize: 11.5, color: phoenix.contentWeak),
               ),
               const Spacer(),
-              LarkIconButton(
+              PhoenixIconButton(
                 icon: Icons.shuffle_rounded,
                 tooltip: 'Shuffle all',
                 size: 36,
@@ -763,7 +765,7 @@ class _SongsTab extends StatelessWidget {
               const SizedBox(width: 2),
               Text(
                 'Sorted by $sortLabel',
-                style: TextStyle(fontSize: 11, color: lark.contentWeak),
+                style: TextStyle(fontSize: 11, color: phoenix.contentWeak),
               ),
             ],
           );
@@ -797,7 +799,7 @@ class _AlbumsTab extends StatelessWidget {
     required this.albums,
     required this.onOpen,
   });
-  final LarkController controller;
+  final PhoenixController controller;
   final List<Album> albums;
   final ValueChanged<Album> onOpen;
 
@@ -837,12 +839,12 @@ class _AlbumGridCard extends StatelessWidget {
     required this.onOpen,
   });
   final Album album;
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final playing = controller.current?.album == album.title;
     return HoverBuilder(
       builder: (context, hovered) => Material(
@@ -874,7 +876,9 @@ class _AlbumGridCard extends StatelessWidget {
                           splashFactory: NoSplash.splashFactory,
                           splashColor: Colors.transparent,
                           highlightColor: Colors.transparent,
-                          hoverColor: lark.brandContent.withValues(alpha: 0.14),
+                          hoverColor: phoenix.brandContent.withValues(
+                            alpha: 0.14,
+                          ),
                           onTap: () => controller.playPlaylist(
                             Playlist(
                               id: album.title,
@@ -888,14 +892,16 @@ class _AlbumGridCard extends StatelessWidget {
                             height: 36,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: lark.brandMain,
+                              color: phoenix.brandMain,
                             ),
                             child: Icon(
                               playing && controller.isPlaying
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
                               size: 20,
-                              color: lark.isDark ? lark.bgMain : Colors.white,
+                              color: phoenix.isDark
+                                  ? phoenix.bgMain
+                                  : Colors.white,
                             ),
                           ),
                         ),
@@ -929,7 +935,7 @@ class _AlbumGridCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: lark.contentMain,
+                  color: phoenix.contentMain,
                 ),
               ),
               const SizedBox(height: 2),
@@ -937,7 +943,7 @@ class _AlbumGridCard extends StatelessWidget {
                 '${album.artist} · ${album.year}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10.5, color: lark.contentSoft),
+                style: TextStyle(fontSize: 10.5, color: phoenix.contentSoft),
               ),
             ],
           ),
@@ -954,7 +960,7 @@ class _ArtistsTab extends StatelessWidget {
     required this.artists,
     required this.onOpen,
   });
-  final LarkController controller;
+  final PhoenixController controller;
   final List<Artist> artists;
   final ValueChanged<Artist> onOpen;
 
@@ -994,7 +1000,7 @@ class _FoldersTab extends StatelessWidget {
     required this.folders,
     required this.onOpenFolder,
   });
-  final LarkController controller;
+  final PhoenixController controller;
   final List<
     ({String name, String path, int count, IconData icon, List<Song> songs})
   >
@@ -1003,7 +1009,7 @@ class _FoldersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     if (folders.isEmpty) {
       return _EmptyTabState(
         controller: controller,
@@ -1034,11 +1040,11 @@ class _FoldersTab extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: hovered
-                          ? lark.surfaceRaised
-                          : lark.bgOverlay.withValues(alpha: 0.4),
+                          ? phoenix.surfaceRaised
+                          : phoenix.bgOverlay.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: lark.contentMain.withValues(alpha: 0.05),
+                        color: phoenix.contentMain.withValues(alpha: 0.05),
                       ),
                     ),
                     child: Row(
@@ -1047,12 +1053,12 @@ class _FoldersTab extends StatelessWidget {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: lark.brandContent.withValues(alpha: 0.1),
+                            color: phoenix.brandContent.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
                             folders[i].icon,
-                            color: lark.brandContent,
+                            color: phoenix.brandContent,
                             size: 22,
                           ),
                         ),
@@ -1066,7 +1072,7 @@ class _FoldersTab extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: lark.contentMain,
+                                  color: phoenix.contentMain,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -1076,13 +1082,13 @@ class _FoldersTab extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  color: lark.contentWeak,
+                                  color: phoenix.contentWeak,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        LarkIconButton(
+                        PhoenixIconButton(
                           icon: Icons.play_arrow_rounded,
                           tooltip: 'Play folder',
                           size: 36,
@@ -1126,7 +1132,7 @@ class _CollectionDetail extends StatelessWidget {
     this.onSortSelected,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final String eyebrow;
   final String title;
   final String description;
@@ -1144,7 +1150,7 @@ class _CollectionDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final total = songs.fold<Duration>(
       Duration.zero,
       (sum, s) => sum + s.duration,
@@ -1155,10 +1161,10 @@ class _CollectionDetail extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: lark.brandContent.withValues(alpha: 0.12),
+            color: phoenix.brandContent.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(100),
             border: Border.all(
-              color: lark.brandContent.withValues(alpha: 0.25),
+              color: phoenix.brandContent.withValues(alpha: 0.25),
             ),
           ),
           child: Text(
@@ -1167,7 +1173,7 @@ class _CollectionDetail extends StatelessWidget {
               fontSize: 9.5,
               letterSpacing: 1.6,
               fontWeight: FontWeight.w700,
-              color: lark.brandContent,
+              color: phoenix.brandContent,
             ),
           ),
         ),
@@ -1180,7 +1186,7 @@ class _CollectionDetail extends StatelessWidget {
             fontSize: 34,
             height: 1.05,
             fontFamily: kDisplayFont,
-            color: lark.contentMain,
+            color: phoenix.contentMain,
           ),
         ),
         const SizedBox(height: 8),
@@ -1188,12 +1194,12 @@ class _CollectionDetail extends StatelessWidget {
           description,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, color: lark.contentSoft),
+          style: TextStyle(fontSize: 13, color: phoenix.contentSoft),
         ),
         const SizedBox(height: 4),
         Text(
           '${songs.length} songs · ${formatLongDuration(total)}',
-          style: TextStyle(fontSize: 11.5, color: lark.contentWeak),
+          style: TextStyle(fontSize: 11.5, color: phoenix.contentWeak),
         ),
       ],
     );
@@ -1216,7 +1222,7 @@ class _CollectionDetail extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          LarkIconButton(
+                          PhoenixIconButton(
                             icon: Icons.arrow_back_rounded,
                             tooltip: backLabel,
                             onTap: onBack,
@@ -1227,7 +1233,7 @@ class _CollectionDetail extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: lark.contentSoft,
+                              color: phoenix.contentSoft,
                             ),
                           ),
                         ],
@@ -1263,18 +1269,18 @@ class _CollectionDetail extends StatelessWidget {
                       const SizedBox(height: 24),
                       Row(
                         children: [
-                          LarkButton(
+                          PhoenixButton(
                             label: 'Play all',
                             icon: Icons.play_arrow_rounded,
                             height: 44,
                             onPressed: songs.isEmpty ? null : onPlay,
                           ),
                           const SizedBox(width: 10),
-                          LarkButton(
+                          PhoenixButton(
                             label: 'Shuffle',
                             icon: Icons.shuffle_rounded,
                             height: 44,
-                            style: LarkButtonStyle.outline,
+                            style: PhoenixButtonStyle.outline,
                             onPressed: songs.isEmpty ? null : onShuffle,
                           ),
                           const Spacer(),
@@ -1290,13 +1296,13 @@ class _CollectionDetail extends StatelessWidget {
                             formatLongDuration(total),
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: lark.contentWeak,
+                              color: phoenix.contentWeak,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 20),
-                      Container(height: 1, color: lark.hairline),
+                      Container(height: 1, color: phoenix.hairline),
                       const SizedBox(height: 10),
                     ],
                   ),
@@ -1316,7 +1322,10 @@ class _CollectionDetail extends StatelessWidget {
                   sliver: SliverToBoxAdapter(
                     child: Text(
                       'No songs here yet.',
-                      style: TextStyle(fontSize: 12, color: lark.contentWeak),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: phoenix.contentWeak,
+                      ),
                     ),
                   ),
                 );
@@ -1355,7 +1364,7 @@ class _FolderCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Container(
@@ -1363,10 +1372,13 @@ class _FolderCover extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [lark.brandContent.withValues(alpha: 0.35), lark.brandBg],
+            colors: [
+              phoenix.brandContent.withValues(alpha: 0.35),
+              phoenix.brandBg,
+            ],
           ),
         ),
-        child: Icon(icon, size: 72, color: lark.brandContent),
+        child: Icon(icon, size: 72, color: phoenix.brandContent),
       ),
     );
   }

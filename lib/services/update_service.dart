@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../theme/lark_theme.dart';
+import '../theme/phoenix_theme.dart';
 
 /// A newer GitHub release found by [UpdateService.checkForUpdate].
 class UpdateInfo {
@@ -36,7 +36,7 @@ class UpdateService {
   /// Upper bound for the release JSON body.
   static const _maxReleaseJsonBytes = 2 * 1024 * 1024;
 
-  /// Numeric semver-ish comparison ('v1.2.0' vs '1.1.0' → positive).
+  /// Numeric semver-ish comparison ('v1.2.1' vs '1.2.0' → positive).
   static int compareVersions(String a, String b) {
     List<int> parse(String v) => v
         .replaceFirst(RegExp(r'^v'), '')

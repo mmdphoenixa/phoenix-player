@@ -57,11 +57,11 @@
 
 ## ⬇️ دانلود
 
-**[⬇️ دانلود Phoenix Player 1.2.0 از بخش Releases](https://github.com/mmdphoenixa/phoenix-player/releases/latest)**
+**[⬇️ دانلود Phoenix Player 1.2.1 از بخش Releases](https://github.com/mmdphoenixa/phoenix-player/releases/latest)**
 
 | فایل | توضیح |
 |---|---|
-| `PhoenixPlayer-Setup-1.2.0.exe` | **اینستالر** — در پروفایل کاربر نصب می‌شود، میانبر منوی استارت و (اختیاری) دسکتاپ دارد و Uninstaller استاندارد دارد. برای بیشتر کاربران همین پیشنهاد می‌شود. |
+| `PhoenixPlayer-Setup-1.2.1.exe` | **اینستالر** — در پروفایل کاربر نصب می‌شود، میانبر منوی استارت و (اختیاری) دسکتاپ دارد و Uninstaller استاندارد دارد. برای بیشتر کاربران همین پیشنهاد می‌شود. |
 | `PhoenixPlayer-Portable.zip` | **نسخه پرتابل** — هرجا unzip کن و `PhoenixPlayer.exe` را اجرا کن. بدون نصب؛ بیرون از پوشه خودش چیزی نمی‌نویسد (به‌جز تنظیمات). |
 
 > نیازمند ویندوز 10/11 نسخه 64 بیت. بدون حساب کاربری، بدون شبکه، بدون تله‌متری.
@@ -157,7 +157,7 @@ flutter build windows --release
 
 ```powershell
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\PhoenixPlayer.iss
-# -> dist\PhoenixPlayer-Setup-1.2.0.exe
+# -> dist\PhoenixPlayer-Setup-1.2.1.exe
 ```
 
 CI (در `.github/workflows/flutter.yml`) روی هر پوش و پول‌ریکوئست، `flutter analyze` و `flutter test` را اجرا می‌کند.

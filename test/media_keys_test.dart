@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:phoenix_player/main.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 
 /// System media keys (Fn+F7 play/pause, Fn+F8 next, Fn+F9 previous on
 /// most laptops) must drive playback through the shell's focus handler.
-Future<({LarkController controller, Directory dir})> _setup(
+Future<({PhoenixController controller, Directory dir})> _setup(
   WidgetTester tester,
 ) async {
   return (await tester.runAsync(() async {
@@ -33,7 +33,7 @@ Future<({LarkController controller, Directory dir})> _setup(
         ),
       );
     }
-    final controller = LarkController(scanFn: (_) async => songs);
+    final controller = PhoenixController(scanFn: (_) async => songs);
     await controller.addMusicFolder(dir.path);
     return (controller: controller, dir: dir);
   }))!;
@@ -47,11 +47,14 @@ void main() {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
 
-    final palette = LarkPalette.resolve(LarkAccent.green, Brightness.dark);
+    final palette = PhoenixPalette.resolve(
+      PhoenixAccent.green,
+      Brightness.dark,
+    );
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildLarkTheme(palette, LarkAccent.green),
-        home: LarkShell(controller: controller),
+        theme: buildPhoenixTheme(palette, PhoenixAccent.green),
+        home: PhoenixShell(controller: controller),
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));

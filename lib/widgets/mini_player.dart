@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/library.dart';
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import 'artwork.dart';
 import 'common.dart';
 
@@ -16,7 +16,7 @@ class MiniPlayer extends StatelessWidget {
     this.onToggleMini,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final void Function(int tab) onOpenPlayer;
   final VoidCallback onSleepTimer;
   final VoidCallback onEqualizer;
@@ -24,7 +24,7 @@ class MiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final song = controller.current;
     if (song == null) return _EmptyMiniPlayer(controller: controller);
 
@@ -34,12 +34,18 @@ class MiniPlayer extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: lark.isDark
-              ? [lark.bgOverlay, Color.lerp(lark.bgOverlay, lark.bgMain, 0.35)!]
-              : [lark.bgOverlay, lark.bgOverlayTop.withValues(alpha: 0.7)],
+          colors: phoenix.isDark
+              ? [
+                  phoenix.bgOverlay,
+                  Color.lerp(phoenix.bgOverlay, phoenix.bgMain, 0.35)!,
+                ]
+              : [
+                  phoenix.bgOverlay,
+                  phoenix.bgOverlayTop.withValues(alpha: 0.7),
+                ],
         ),
         border: Border(
-          top: BorderSide(color: lark.contentMain.withValues(alpha: 0.08)),
+          top: BorderSide(color: phoenix.contentMain.withValues(alpha: 0.08)),
         ),
       ),
       child: LayoutBuilder(
@@ -91,23 +97,23 @@ class MiniPlayer extends StatelessWidget {
                       if (controller.sleepActive)
                         _SleepChip(controller: controller, onTap: onSleepTimer),
                       if (showWide) ...[
-                        LarkIconButton(
+                        PhoenixIconButton(
                           icon: Icons.graphic_eq_rounded,
                           tooltip: 'Equalizer',
                           onTap: onEqualizer,
                         ),
-                        LarkIconButton(
+                        PhoenixIconButton(
                           icon: Icons.lyrics_rounded,
                           tooltip: 'Lyrics',
                           onTap: () => onOpenPlayer(0),
                         ),
-                        LarkIconButton(
+                        PhoenixIconButton(
                           icon: Icons.queue_music_rounded,
                           tooltip: 'Queue',
                           onTap: () => onOpenPlayer(1),
                         ),
                         if (onToggleMini != null)
-                          LarkIconButton(
+                          PhoenixIconButton(
                             icon: Icons.picture_in_picture_alt_rounded,
                             tooltip: 'Mini mode',
                             onTap: onToggleMini,
@@ -115,23 +121,23 @@ class MiniPlayer extends StatelessWidget {
                         const SizedBox(width: 6),
                         _Volume(controller: controller, width: volumeWidth),
                       ] else if (showMedium) ...[
-                        LarkIconButton(
+                        PhoenixIconButton(
                           icon: Icons.graphic_eq_rounded,
                           tooltip: 'Equalizer',
                           onTap: onEqualizer,
                         ),
-                        LarkIconButton(
+                        PhoenixIconButton(
                           icon: Icons.lyrics_rounded,
                           tooltip: 'Lyrics',
                           onTap: () => onOpenPlayer(0),
                         ),
-                        LarkIconButton(
+                        PhoenixIconButton(
                           icon: Icons.queue_music_rounded,
                           tooltip: 'Queue',
                           onTap: () => onOpenPlayer(1),
                         ),
                         if (onToggleMini != null)
-                          LarkIconButton(
+                          PhoenixIconButton(
                             icon: Icons.picture_in_picture_alt_rounded,
                             tooltip: 'Mini mode',
                             onTap: onToggleMini,
@@ -141,10 +147,10 @@ class MiniPlayer extends StatelessWidget {
                       Container(
                         width: 1,
                         height: 26,
-                        color: lark.contentMain.withValues(alpha: 0.09),
+                        color: phoenix.contentMain.withValues(alpha: 0.09),
                         margin: const EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      LarkIconButton(
+                      PhoenixIconButton(
                         icon: Icons.keyboard_arrow_up_rounded,
                         tooltip: 'Open player',
                         size: 38,
@@ -166,11 +172,11 @@ class MiniPlayer extends StatelessWidget {
 class _EmptyMiniPlayer extends StatelessWidget {
   const _EmptyMiniPlayer({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final scanning = controller.isScanningLibrary;
     return Container(
       height: 88,
@@ -178,12 +184,18 @@ class _EmptyMiniPlayer extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: lark.isDark
-              ? [lark.bgOverlay, Color.lerp(lark.bgOverlay, lark.bgMain, 0.35)!]
-              : [lark.bgOverlay, lark.bgOverlayTop.withValues(alpha: 0.7)],
+          colors: phoenix.isDark
+              ? [
+                  phoenix.bgOverlay,
+                  Color.lerp(phoenix.bgOverlay, phoenix.bgMain, 0.35)!,
+                ]
+              : [
+                  phoenix.bgOverlay,
+                  phoenix.bgOverlayTop.withValues(alpha: 0.7),
+                ],
         ),
         border: Border(
-          top: BorderSide(color: lark.contentMain.withValues(alpha: 0.08)),
+          top: BorderSide(color: phoenix.contentMain.withValues(alpha: 0.08)),
         ),
       ),
       child: Padding(
@@ -194,13 +206,13 @@ class _EmptyMiniPlayer extends StatelessWidget {
               width: 54,
               height: 54,
               decoration: BoxDecoration(
-                color: lark.contentMain.withValues(alpha: 0.06),
+                color: phoenix.contentMain.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 scanning ? Icons.folder_zip_rounded : Icons.music_off_rounded,
                 size: 24,
-                color: lark.contentWeak,
+                color: phoenix.contentWeak,
               ),
             ),
             const SizedBox(width: 14),
@@ -214,7 +226,7 @@ class _EmptyMiniPlayer extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: lark.contentMain,
+                      color: phoenix.contentMain,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -222,13 +234,16 @@ class _EmptyMiniPlayer extends StatelessWidget {
                     scanning
                         ? 'Indexing the songs in your folders.'
                         : 'Add a music folder in Settings to start listening.',
-                    style: TextStyle(fontSize: 11.5, color: lark.contentSoft),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: phoenix.contentSoft,
+                    ),
                   ),
                 ],
               ),
             ),
             if (!scanning)
-              LarkButton(
+              PhoenixButton(
                 label: 'Add music folder',
                 icon: Icons.folder_open_rounded,
                 height: 38,
@@ -251,13 +266,13 @@ class _NowPlayingInfo extends StatelessWidget {
   });
 
   final Song song;
-  final LarkController controller;
+  final PhoenixController controller;
   final bool showHeart;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Expanded(
       flex: 4,
       child: HoverBuilder(
@@ -302,7 +317,7 @@ class _NowPlayingInfo extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: lark.contentMain,
+                        color: phoenix.contentMain,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -315,7 +330,7 @@ class _NowPlayingInfo extends StatelessWidget {
                               fontSize: 11.5,
                               color: controller.playbackError != null
                                   ? const Color(0xFFFF8A80)
-                                  : lark.contentSoft,
+                                  : phoenix.contentSoft,
                             ),
                           ),
                         ),
@@ -324,7 +339,7 @@ class _NowPlayingInfo extends StatelessWidget {
                           width: 2.5,
                           height: 2.5,
                           decoration: BoxDecoration(
-                            color: lark.contentWeak,
+                            color: phoenix.contentWeak,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -336,7 +351,7 @@ class _NowPlayingInfo extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
-                              color: lark.contentWeak,
+                              color: phoenix.contentWeak,
                             ),
                           ),
                         ),
@@ -348,7 +363,7 @@ class _NowPlayingInfo extends StatelessWidget {
               if (showHeart)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
-                  child: LarkIconButton(
+                  child: PhoenixIconButton(
                     icon: controller.isLiked(song)
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
@@ -372,7 +387,7 @@ class _NowPlayingInfo extends StatelessWidget {
 class _Transport extends StatelessWidget {
   const _Transport({required this.controller, required this.showShuffleRepeat});
 
-  final LarkController controller;
+  final PhoenixController controller;
   final bool showShuffleRepeat;
 
   @override
@@ -386,7 +401,7 @@ class _Transport extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (showShuffleRepeat) ...[
-                LarkIconButton(
+                PhoenixIconButton(
                   icon: Icons.shuffle_rounded,
                   iconSize: 17,
                   size: 32,
@@ -396,7 +411,7 @@ class _Transport extends StatelessWidget {
                 ),
                 const SizedBox(width: 2),
               ],
-              LarkIconButton(
+              PhoenixIconButton(
                 icon: Icons.skip_previous_rounded,
                 iconSize: 24,
                 size: 36,
@@ -406,7 +421,7 @@ class _Transport extends StatelessWidget {
               const SizedBox(width: 6),
               _MiniPlayButton(controller: controller),
               const SizedBox(width: 6),
-              LarkIconButton(
+              PhoenixIconButton(
                 icon: Icons.skip_next_rounded,
                 iconSize: 24,
                 size: 36,
@@ -415,19 +430,19 @@ class _Transport extends StatelessWidget {
               ),
               if (showShuffleRepeat) ...[
                 const SizedBox(width: 2),
-                LarkIconButton(
+                PhoenixIconButton(
                   icon: switch (controller.repeat) {
-                    LarkRepeatMode.off => Icons.repeat_rounded,
-                    LarkRepeatMode.all => Icons.repeat_rounded,
-                    LarkRepeatMode.one => Icons.repeat_one_rounded,
+                    PhoenixRepeatMode.off => Icons.repeat_rounded,
+                    PhoenixRepeatMode.all => Icons.repeat_rounded,
+                    PhoenixRepeatMode.one => Icons.repeat_one_rounded,
                   },
                   iconSize: 17,
                   size: 32,
-                  active: controller.repeat != LarkRepeatMode.off,
+                  active: controller.repeat != PhoenixRepeatMode.off,
                   tooltip: switch (controller.repeat) {
-                    LarkRepeatMode.off => 'Repeat off',
-                    LarkRepeatMode.all => 'Repeat all',
-                    LarkRepeatMode.one => 'Repeat one',
+                    PhoenixRepeatMode.off => 'Repeat off',
+                    PhoenixRepeatMode.all => 'Repeat all',
+                    PhoenixRepeatMode.one => 'Repeat one',
                   },
                   onTap: controller.cycleRepeat,
                 ),
@@ -448,7 +463,7 @@ class _Transport extends StatelessWidget {
 class _MiniProgress extends StatefulWidget {
   const _MiniProgress({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   State<_MiniProgress> createState() => _MiniProgressState();
@@ -483,7 +498,7 @@ class _MiniProgressState extends State<_MiniProgress> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final controller = widget.controller;
     final position = controller.position > controller.duration
         ? controller.duration
@@ -496,13 +511,13 @@ class _MiniProgressState extends State<_MiniProgress> {
             formatDuration(position),
             style: TextStyle(
               fontSize: 10,
-              color: lark.contentWeak,
+              color: phoenix.contentWeak,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
         Expanded(
-          child: LarkSeekBar(
+          child: PhoenixSeekBar(
             value: controller.progress,
             height: 16,
             thickness: 2.5,
@@ -517,7 +532,7 @@ class _MiniProgressState extends State<_MiniProgress> {
             textAlign: TextAlign.right,
             style: TextStyle(
               fontSize: 10,
-              color: lark.contentWeak,
+              color: phoenix.contentWeak,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -529,7 +544,7 @@ class _MiniProgressState extends State<_MiniProgress> {
 
 class _MiniPlayButton extends StatelessWidget {
   const _MiniPlayButton({required this.controller});
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -545,7 +560,7 @@ class _MiniPlayButton extends StatelessWidget {
 class _Volume extends StatefulWidget {
   const _Volume({required this.controller, required this.width});
 
-  final LarkController controller;
+  final PhoenixController controller;
   final double width;
 
   @override
@@ -580,12 +595,12 @@ class _VolumeState extends State<_Volume> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final controller = widget.controller;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        LarkIconButton(
+        PhoenixIconButton(
           icon: controller.isMuted || controller.volume == 0
               ? Icons.volume_off_rounded
               : controller.volume < 0.45
@@ -598,13 +613,13 @@ class _VolumeState extends State<_Volume> {
         ),
         SizedBox(
           width: widget.width,
-          child: LarkSeekBar(
+          child: PhoenixSeekBar(
             value: controller.volume,
             height: 18,
             thickness: 3,
             thumbRadius: 5.5,
-            activeColor: lark.contentSoft,
-            trackColor: lark.contentMain.withValues(alpha: 0.12),
+            activeColor: phoenix.contentSoft,
+            trackColor: phoenix.contentMain.withValues(alpha: 0.12),
             onChanged: controller.setVolume,
             onChangeEnd: (_) => controller.persistVolume(),
           ),
@@ -617,12 +632,12 @@ class _VolumeState extends State<_Volume> {
 
 class _SleepChip extends StatelessWidget {
   const _SleepChip({required this.controller, required this.onTap});
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Tooltip(
       message: 'Sleep timer',
       child: InkWell(
@@ -633,23 +648,27 @@ class _SleepChip extends StatelessWidget {
           margin: const EdgeInsets.only(right: 6),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: lark.brandContent.withValues(alpha: 0.12),
+            color: phoenix.brandContent.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: lark.brandContent.withValues(alpha: 0.18),
+              color: phoenix.brandContent.withValues(alpha: 0.18),
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.bedtime_rounded, size: 12, color: lark.brandContent),
+              Icon(
+                Icons.bedtime_rounded,
+                size: 12,
+                color: phoenix.brandContent,
+              ),
               const SizedBox(width: 5),
               Text(
                 controller.sleepLabel ?? 'On',
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
-                  color: lark.brandContent,
+                  color: phoenix.brandContent,
                 ),
               ),
             ],

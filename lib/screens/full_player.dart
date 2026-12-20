@@ -11,12 +11,12 @@ import '../services/lyrics_file_loader.dart';
 import '../services/lyrics_service.dart';
 import '../services/online_lyrics_service.dart';
 import '../services/settings_service.dart';
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
 
-/// The expanded "big screen" player, modelled after Lark's tablet experience:
+/// The expanded "big screen" player, modelled after Phoenix's tablet experience:
 /// an ambient stage with three covers, large display type, transport controls
 /// and a side panel for live lyrics or the play queue.
 class FullPlayer extends StatefulWidget {
@@ -28,7 +28,7 @@ class FullPlayer extends StatefulWidget {
     required this.onSleepTimer,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onClose;
   final VoidCallback onEqualizer;
   final VoidCallback onSleepTimer;
@@ -40,7 +40,7 @@ class FullPlayer extends StatefulWidget {
 class _FullPlayerState extends State<FullPlayer> {
   late int _tab = widget.controller.playerTab;
 
-  LarkController get controller => widget.controller;
+  PhoenixController get controller => widget.controller;
 
   @override
   void didUpdateWidget(covariant FullPlayer oldWidget) {
@@ -52,14 +52,14 @@ class _FullPlayerState extends State<FullPlayer> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final song = controller.current;
     if (song == null) {
       return _EmptyFullPlayer(controller: controller, onClose: widget.onClose);
     }
 
     return Material(
-      color: lark.bgMain,
+      color: phoenix.bgMain,
       child: Stack(
         children: [
           _AmbientStage(song: song, controller: controller),
@@ -146,14 +146,14 @@ class _FullPlayerState extends State<FullPlayer> {
 class _EmptyFullPlayer extends StatelessWidget {
   const _EmptyFullPlayer({required this.controller, required this.onClose});
 
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Material(
-      color: lark.bgMain,
+      color: phoenix.bgMain,
       child: SafeArea(
         child: Column(
           children: [
@@ -161,7 +161,7 @@ class _EmptyFullPlayer extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 24, 8),
-                child: LarkIconButton(
+                child: PhoenixIconButton(
                   icon: Icons.keyboard_arrow_down_rounded,
                   tooltip: 'Collapse player (Esc)',
                   size: 42,
@@ -171,7 +171,7 @@ class _EmptyFullPlayer extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            Icon(Icons.music_off_rounded, size: 56, color: lark.contentWeak),
+            Icon(Icons.music_off_rounded, size: 56, color: phoenix.contentWeak),
             const SizedBox(height: 18),
             Text(
               'Nothing to play yet',
@@ -179,7 +179,7 @@ class _EmptyFullPlayer extends StatelessWidget {
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w600,
-                color: lark.contentMain,
+                color: phoenix.contentMain,
               ),
             ),
             const SizedBox(height: 8),
@@ -188,11 +188,11 @@ class _EmptyFullPlayer extends StatelessWidget {
               child: Text(
                 'Add a music folder and your songs will appear here.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: lark.contentSoft),
+                style: TextStyle(fontSize: 13, color: phoenix.contentSoft),
               ),
             ),
             const SizedBox(height: 22),
-            LarkButton(
+            PhoenixButton(
               label: 'Add music folder',
               icon: Icons.folder_open_rounded,
               height: 44,
@@ -217,11 +217,11 @@ class _AmbientStage extends StatelessWidget {
   const _AmbientStage({required this.song, required this.controller});
 
   final Song song;
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final mode = controller.playerBackgroundMode;
     final presetIndex = controller.backgroundGradientPreset.clamp(
       0,
@@ -235,61 +235,62 @@ class _AmbientStage extends StatelessWidget {
     // four colors; clamp instead of indexing blindly so a shorter palette
     // can never crash the stage with a RangeError.
     final colors = useAmbient ? song.art.colors : preset.colors;
-    Color colorAt(int i) =>
-        colors.isEmpty ? lark.brandMain : colors[i.clamp(0, colors.length - 1)];
+    Color colorAt(int i) => colors.isEmpty
+        ? phoenix.brandMain
+        : colors[i.clamp(0, colors.length - 1)];
 
     final BoxDecoration decoration;
     if (mode == PlayerBackgroundMode.solid) {
       decoration = BoxDecoration(
         color: Color.alphaBlend(
-          colorAt(0).withValues(alpha: lark.isDark ? 0.38 : 0.20),
-          lark.bgMain,
+          colorAt(0).withValues(alpha: phoenix.isDark ? 0.38 : 0.20),
+          phoenix.bgMain,
         ),
       );
     } else {
       final List<Color> baseGradient;
       if (useAmbient) {
         // The original ambient treatment, unchanged.
-        baseGradient = lark.isDark
+        baseGradient = phoenix.isDark
             ? [
                 Color.alphaBlend(
                   colorAt(1).withValues(alpha: 0.34),
-                  lark.bgOverlayTop,
+                  phoenix.bgOverlayTop,
                 ),
                 Color.alphaBlend(
                   colorAt(0).withValues(alpha: 0.20),
-                  lark.bgMain,
+                  phoenix.bgMain,
                 ),
-                lark.bgMain,
+                phoenix.bgMain,
               ]
             : [
                 Color.alphaBlend(
                   colorAt(2).withValues(alpha: 0.22),
-                  lark.bgOverlayTop,
+                  phoenix.bgOverlayTop,
                 ),
-                lark.bgMain,
-                lark.bgMain,
+                phoenix.bgMain,
+                phoenix.bgMain,
               ];
       } else {
-        baseGradient = lark.isDark
+        baseGradient = phoenix.isDark
             ? [
                 Color.alphaBlend(
                   colorAt(0).withValues(alpha: 0.55),
-                  lark.bgOverlayTop,
+                  phoenix.bgOverlayTop,
                 ),
                 Color.alphaBlend(
                   colorAt(1).withValues(alpha: 0.35),
-                  lark.bgMain,
+                  phoenix.bgMain,
                 ),
-                lark.bgMain,
+                phoenix.bgMain,
               ]
             : [
                 Color.alphaBlend(
                   colorAt(0).withValues(alpha: 0.38),
-                  lark.bgOverlayTop,
+                  phoenix.bgOverlayTop,
                 ),
-                lark.bgMain,
-                lark.bgMain,
+                phoenix.bgMain,
+                phoenix.bgMain,
               ];
       }
       decoration = BoxDecoration(
@@ -322,8 +323,10 @@ class _AmbientStage extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: lark.isDark ? 0.10 : 0.0),
-                    Colors.black.withValues(alpha: lark.isDark ? 0.34 : 0.04),
+                    Colors.black.withValues(alpha: phoenix.isDark ? 0.10 : 0.0),
+                    Colors.black.withValues(
+                      alpha: phoenix.isDark ? 0.34 : 0.04,
+                    ),
                   ],
                 ),
               ),
@@ -361,14 +364,14 @@ class _PlayerTopBar extends StatelessWidget {
     required this.onSleepTimer,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onClose;
   final VoidCallback onEqualizer;
   final VoidCallback onSleepTimer;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final current = controller.current;
     final liked = current != null && controller.isLiked(current);
     return Padding(
@@ -387,14 +390,14 @@ class _PlayerTopBar extends StatelessWidget {
                   height: 42,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: lark.contentMain.withValues(alpha: 0.06),
+                    color: phoenix.contentMain.withValues(alpha: 0.06),
                     border: Border.all(
-                      color: lark.contentMain.withValues(alpha: 0.08),
+                      color: phoenix.contentMain.withValues(alpha: 0.08),
                     ),
                   ),
                   child: Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    color: lark.contentMain,
+                    color: phoenix.contentMain,
                     size: 24,
                   ),
                 ),
@@ -414,7 +417,7 @@ class _PlayerTopBar extends StatelessWidget {
                     fontSize: 8.5,
                     letterSpacing: 1.7,
                     fontWeight: FontWeight.w700,
-                    color: lark.contentWeak,
+                    color: phoenix.contentWeak,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -423,7 +426,7 @@ class _PlayerTopBar extends StatelessWidget {
                     Icon(
                       Icons.graphic_eq_rounded,
                       size: 12,
-                      color: lark.brandContent,
+                      color: phoenix.brandContent,
                     ),
                     const SizedBox(width: 5),
                     Flexible(
@@ -434,7 +437,7 @@ class _PlayerTopBar extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: lark.contentMain,
+                          color: phoenix.contentMain,
                         ),
                       ),
                     ),
@@ -455,10 +458,10 @@ class _PlayerTopBar extends StatelessWidget {
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: lark.brandContent.withValues(alpha: 0.1),
+                    color: phoenix.brandContent.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(100),
                     border: Border.all(
-                      color: lark.brandContent.withValues(alpha: 0.18),
+                      color: phoenix.brandContent.withValues(alpha: 0.18),
                     ),
                   ),
                   child: Row(
@@ -466,7 +469,7 @@ class _PlayerTopBar extends StatelessWidget {
                       Icon(
                         Icons.bedtime_rounded,
                         size: 13,
-                        color: lark.brandContent,
+                        color: phoenix.brandContent,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -474,7 +477,7 @@ class _PlayerTopBar extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
-                          color: lark.brandContent,
+                          color: phoenix.brandContent,
                         ),
                       ),
                     ],
@@ -482,12 +485,12 @@ class _PlayerTopBar extends StatelessWidget {
                 ),
               ),
             ),
-          LarkIconButton(
+          PhoenixIconButton(
             icon: Icons.graphic_eq_rounded,
             tooltip: 'Equalizer',
             onTap: onEqualizer,
           ),
-          LarkIconButton(
+          PhoenixIconButton(
             icon: Icons.bedtime_rounded,
             tooltip: 'Sleep timer',
             onTap: onSleepTimer,
@@ -495,11 +498,11 @@ class _PlayerTopBar extends StatelessWidget {
           const SizedBox(width: 4),
           PopupMenuButton<String>(
             tooltip: 'More options',
-            color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
+            color: phoenix.isDark ? phoenix.bgOverlayTop : phoenix.bgOverlay,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
-            icon: Icon(Icons.more_horiz_rounded, color: lark.contentSoft),
+            icon: Icon(Icons.more_horiz_rounded, color: phoenix.contentSoft),
             onSelected: (value) {
               final currentSong = controller.current;
               if (currentSong == null) return;
@@ -508,7 +511,7 @@ class _PlayerTopBar extends StatelessWidget {
                   controller.toggleLike(currentSong);
                 case 'queue':
                   controller.enqueue(currentSong, next: true);
-                  showLarkSnack(
+                  showPhoenixSnack(
                     context,
                     'Playing next',
                     icon: Icons.queue_play_next_rounded,
@@ -526,12 +529,15 @@ class _PlayerTopBar extends StatelessWidget {
                           ? Icons.favorite_rounded
                           : Icons.favorite_border_rounded,
                       size: 18,
-                      color: lark.contentSoft,
+                      color: phoenix.contentSoft,
                     ),
                     const SizedBox(width: 10),
                     Text(
                       liked ? 'Remove from favorites' : 'Add to favorites',
-                      style: TextStyle(fontSize: 12.5, color: lark.contentMain),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: phoenix.contentMain,
+                      ),
                     ),
                   ],
                 ),
@@ -544,12 +550,15 @@ class _PlayerTopBar extends StatelessWidget {
                     Icon(
                       Icons.queue_play_next_rounded,
                       size: 18,
-                      color: lark.contentSoft,
+                      color: phoenix.contentSoft,
                     ),
                     const SizedBox(width: 10),
                     Text(
                       'Play next',
-                      style: TextStyle(fontSize: 12.5, color: lark.contentMain),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: phoenix.contentMain,
+                      ),
                     ),
                   ],
                 ),
@@ -571,7 +580,7 @@ class _PlayerStage extends StatelessWidget {
     required this.onLyrics,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final int tab;
   final VoidCallback onLove;
   final VoidCallback onQueue;
@@ -579,7 +588,7 @@ class _PlayerStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final song = controller.current;
     if (song == null) return const SizedBox.shrink();
     final liked = controller.isLiked(song);
@@ -644,7 +653,7 @@ class _PlayerStage extends StatelessWidget {
                                     : coverSize > 260
                                     ? 38
                                     : 30,
-                                color: lark.contentMain,
+                                color: phoenix.contentMain,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -656,14 +665,14 @@ class _PlayerStage extends StatelessWidget {
                                 fontSize: 12,
                                 color: controller.playbackError != null
                                     ? const Color(0xFFFF8A80)
-                                    : lark.contentSoft,
+                                    : phoenix.contentSoft,
                               ),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 12),
-                      LarkIconButton(
+                      PhoenixIconButton(
                         icon: liked
                             ? Icons.favorite_rounded
                             : Icons.favorite_border_rounded,
@@ -688,7 +697,7 @@ class _PlayerStage extends StatelessWidget {
                   SizedBox(height: gapAfterTransport),
                   Row(
                     children: [
-                      LarkIconButton(
+                      PhoenixIconButton(
                         icon: Icons.lyrics_rounded,
                         tooltip: 'Lyrics',
                         onTap: onLyrics,
@@ -696,7 +705,7 @@ class _PlayerStage extends StatelessWidget {
                         size: ultraCompact ? 32 : 36,
                         iconSize: ultraCompact ? 16 : 18,
                       ),
-                      LarkIconButton(
+                      PhoenixIconButton(
                         icon: Icons.queue_music_rounded,
                         tooltip: 'Queue',
                         onTap: onQueue,
@@ -722,7 +731,7 @@ class _PlayerStage extends StatelessWidget {
 class _CoverCarousel extends StatelessWidget {
   const _CoverCarousel({required this.controller, required this.coverSize});
 
-  final LarkController controller;
+  final PhoenixController controller;
   final double coverSize;
 
   @override
@@ -869,7 +878,7 @@ class _SideCover extends StatelessWidget {
 
 class _WaveformFooter extends StatefulWidget {
   const _WaveformFooter({required this.controller});
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   State<_WaveformFooter> createState() => _WaveformFooterState();
@@ -903,13 +912,13 @@ class _WaveformFooterState extends State<_WaveformFooter> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       decoration: BoxDecoration(
-        color: lark.bgMain.withValues(alpha: 0.55),
+        color: phoenix.bgMain.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: lark.contentMain.withValues(alpha: 0.07)),
+        border: Border.all(color: phoenix.contentMain.withValues(alpha: 0.07)),
       ),
       child: SizedBox(
         width: 132,
@@ -930,7 +939,7 @@ class _WaveformFooterState extends State<_WaveformFooter> {
 
 class _ProgressRow extends StatefulWidget {
   const _ProgressRow({required this.controller});
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   State<_ProgressRow> createState() => _ProgressRowState();
@@ -964,7 +973,7 @@ class _ProgressRowState extends State<_ProgressRow> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final position = widget.controller.position > widget.controller.duration
         ? widget.controller.duration
         : widget.controller.position;
@@ -976,13 +985,13 @@ class _ProgressRowState extends State<_ProgressRow> {
             formatDuration(position),
             style: TextStyle(
               fontSize: 10.5,
-              color: lark.contentWeak,
+              color: phoenix.contentWeak,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
         Expanded(
-          child: LarkSeekBar(
+          child: PhoenixSeekBar(
             value: widget.controller.progress,
             height: 22,
             thickness: 3,
@@ -996,7 +1005,7 @@ class _ProgressRowState extends State<_ProgressRow> {
             textAlign: TextAlign.right,
             style: TextStyle(
               fontSize: 10.5,
-              color: lark.contentWeak,
+              color: phoenix.contentWeak,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -1012,7 +1021,7 @@ class _TransportRow extends StatelessWidget {
     required this.compact,
     required this.ultraCompact,
   });
-  final LarkController controller;
+  final PhoenixController controller;
   final bool compact;
   final bool ultraCompact;
 
@@ -1033,7 +1042,7 @@ class _TransportRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        LarkIconButton(
+        PhoenixIconButton(
           icon: Icons.shuffle_rounded,
           iconSize: ultraCompact ? 16 : 19,
           size: ultraCompact
@@ -1046,7 +1055,7 @@ class _TransportRow extends StatelessWidget {
           onTap: controller.toggleShuffle,
         ),
         gap,
-        LarkIconButton(
+        PhoenixIconButton(
           icon: Icons.skip_previous_rounded,
           iconSize: ultraCompact
               ? 24
@@ -1064,7 +1073,7 @@ class _TransportRow extends StatelessWidget {
         gap,
         _BigPlayButton(controller: controller, size: playSize),
         gap,
-        LarkIconButton(
+        PhoenixIconButton(
           icon: Icons.skip_next_rounded,
           iconSize: ultraCompact
               ? 24
@@ -1080,11 +1089,11 @@ class _TransportRow extends StatelessWidget {
           onTap: () => controller.next(),
         ),
         gap,
-        LarkIconButton(
+        PhoenixIconButton(
           icon: switch (controller.repeat) {
-            LarkRepeatMode.off => Icons.repeat_rounded,
-            LarkRepeatMode.all => Icons.repeat_rounded,
-            LarkRepeatMode.one => Icons.repeat_one_rounded,
+            PhoenixRepeatMode.off => Icons.repeat_rounded,
+            PhoenixRepeatMode.all => Icons.repeat_rounded,
+            PhoenixRepeatMode.one => Icons.repeat_one_rounded,
           },
           iconSize: ultraCompact ? 16 : 19,
           size: ultraCompact
@@ -1092,11 +1101,11 @@ class _TransportRow extends StatelessWidget {
               : compact
               ? 40
               : 42,
-          active: controller.repeat != LarkRepeatMode.off,
+          active: controller.repeat != PhoenixRepeatMode.off,
           tooltip: switch (controller.repeat) {
-            LarkRepeatMode.off => 'Repeat off',
-            LarkRepeatMode.all => 'Repeat all',
-            LarkRepeatMode.one => 'Repeat one',
+            PhoenixRepeatMode.off => 'Repeat off',
+            PhoenixRepeatMode.all => 'Repeat all',
+            PhoenixRepeatMode.one => 'Repeat one',
           },
           onTap: controller.cycleRepeat,
         ),
@@ -1107,7 +1116,7 @@ class _TransportRow extends StatelessWidget {
 
 class _BigPlayButton extends StatelessWidget {
   const _BigPlayButton({required this.controller, required this.size});
-  final LarkController controller;
+  final PhoenixController controller;
   final double size;
 
   @override
@@ -1123,7 +1132,7 @@ class _BigPlayButton extends StatelessWidget {
 class _VolumeControl extends StatefulWidget {
   const _VolumeControl({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   State<_VolumeControl> createState() => _VolumeControlState();
@@ -1157,12 +1166,12 @@ class _VolumeControlState extends State<_VolumeControl> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final controller = widget.controller;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        LarkIconButton(
+        PhoenixIconButton(
           icon: controller.isMuted || controller.volume == 0
               ? Icons.volume_off_rounded
               : controller.volume < 0.45
@@ -1175,13 +1184,13 @@ class _VolumeControlState extends State<_VolumeControl> {
         ),
         SizedBox(
           width: 104,
-          child: LarkSeekBar(
+          child: PhoenixSeekBar(
             value: controller.volume,
             height: 18,
             thickness: 3,
             thumbRadius: 5,
-            activeColor: lark.contentSoft,
-            trackColor: lark.contentMain.withValues(alpha: 0.14),
+            activeColor: phoenix.contentSoft,
+            trackColor: phoenix.contentMain.withValues(alpha: 0.14),
             onChanged: controller.setVolume,
             onChangeEnd: (_) => controller.persistVolume(),
           ),
@@ -1198,20 +1207,20 @@ class _SidePanel extends StatelessWidget {
     required this.onTab,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final int tab;
   final ValueChanged<int> onTab;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Container(
       decoration: BoxDecoration(
-        color: lark.isDark
+        color: phoenix.isDark
             ? Colors.black.withValues(alpha: 0.24)
             : Colors.white.withValues(alpha: 0.42),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: lark.contentMain.withValues(alpha: 0.07)),
+        border: Border.all(color: phoenix.contentMain.withValues(alpha: 0.07)),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
@@ -1258,8 +1267,8 @@ class _SidePanel extends StatelessWidget {
                             letterSpacing: 1.2,
                             fontWeight: FontWeight.w600,
                             color: tab == 0
-                                ? lark.brandContent
-                                : lark.contentWeak,
+                                ? phoenix.brandContent
+                                : phoenix.contentWeak,
                           ),
                         ),
                       ),
@@ -1268,7 +1277,7 @@ class _SidePanel extends StatelessWidget {
                 ),
                 Container(
                   height: 1,
-                  color: lark.contentMain.withValues(alpha: 0.06),
+                  color: phoenix.contentMain.withValues(alpha: 0.06),
                 ),
                 Expanded(
                   // No switcher: swapping tabs re-mounts the other panel
@@ -1307,7 +1316,7 @@ class _PanelTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return InkWell(
       borderRadius: BorderRadius.circular(100),
       onTap: onTap,
@@ -1316,7 +1325,7 @@ class _PanelTab extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(100),
           color: selected
-              ? lark.brandContent.withValues(alpha: 0.13)
+              ? phoenix.brandContent.withValues(alpha: 0.13)
               : Colors.transparent,
         ),
         child: Row(
@@ -1324,7 +1333,7 @@ class _PanelTab extends StatelessWidget {
             Icon(
               icon,
               size: 14,
-              color: selected ? lark.brandContent : lark.contentWeak,
+              color: selected ? phoenix.brandContent : phoenix.contentWeak,
             ),
             const SizedBox(width: 6),
             Text(
@@ -1332,7 +1341,7 @@ class _PanelTab extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: selected ? lark.brandContent : lark.contentSoft,
+                color: selected ? phoenix.brandContent : phoenix.contentSoft,
               ),
             ),
           ],
@@ -1344,7 +1353,7 @@ class _PanelTab extends StatelessWidget {
 
 class _LyricsPanel extends StatefulWidget {
   const _LyricsPanel({super.key, required this.controller});
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   State<_LyricsPanel> createState() => _LyricsPanelState();
@@ -1487,7 +1496,11 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     final song = widget.controller.current;
     if (song == null) return;
     if (!_canEditLyrics) {
-      showLarkSnack(context, _editDisabledReason, icon: Icons.lyrics_outlined);
+      showPhoenixSnack(
+        context,
+        _editDisabledReason,
+        icon: Icons.lyrics_outlined,
+      );
       return;
     }
     final wasEmpty = _data == null || _data!.isEmpty;
@@ -1508,7 +1521,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
         await LyricsService.deleteLyricsForSong(song);
       } catch (_) {
         if (!mounted) return;
-        showLarkSnack(
+        showPhoenixSnack(
           context,
           'Could not delete lyrics. Check that the audio folder is writable.',
           icon: Icons.error_outline_rounded,
@@ -1516,7 +1529,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
         return;
       }
       if (!mounted) return;
-      showLarkSnack(
+      showPhoenixSnack(
         context,
         'Lyrics deleted',
         icon: Icons.delete_outline_rounded,
@@ -1528,7 +1541,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
       await LyricsService.saveLyricsForSong(song, edited);
     } catch (_) {
       if (!mounted) return;
-      showLarkSnack(
+      showPhoenixSnack(
         context,
         'Could not save lyrics. Check that the audio folder is writable.',
         icon: Icons.error_outline_rounded,
@@ -1536,7 +1549,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
       return;
     }
     if (!mounted) return;
-    showLarkSnack(
+    showPhoenixSnack(
       context,
       wasEmpty ? 'Lyrics saved' : 'Lyrics updated',
       icon: Icons.check_circle_rounded,
@@ -1548,7 +1561,11 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     final song = widget.controller.current;
     if (song == null) return;
     if (!_canEditLyrics) {
-      showLarkSnack(context, _editDisabledReason, icon: Icons.lyrics_outlined);
+      showPhoenixSnack(
+        context,
+        _editDisabledReason,
+        icon: Icons.lyrics_outlined,
+      );
       return;
     }
     final installed = await showDialog<bool>(
@@ -1557,7 +1574,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
       builder: (context) => _OnlineLyricsDialog(song: song),
     );
     if (installed != true || !mounted) return;
-    showLarkSnack(
+    showPhoenixSnack(
       context,
       'Lyrics installed',
       icon: Icons.check_circle_rounded,
@@ -1571,7 +1588,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     final data = _data;
     if (data == null || data.isEmpty) return _buildEmpty(context);
 
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Stack(
       children: [
         Column(
@@ -1589,7 +1606,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                         fontSize: 9.5,
                         letterSpacing: 2,
                         fontWeight: FontWeight.w700,
-                        color: lark.contentWeak,
+                        color: phoenix.contentWeak,
                       ),
                     ),
                   ),
@@ -1625,8 +1642,8 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                         letterSpacing: 1.4,
                         fontWeight: FontWeight.w700,
                         color: data.synced
-                            ? lark.brandContent
-                            : lark.contentWeak,
+                            ? phoenix.brandContent
+                            : phoenix.contentWeak,
                       ),
                     ),
                   ),
@@ -1660,7 +1677,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                               : 'Plain-text lyrics (no timing in this file)',
                           style: TextStyle(
                             fontSize: 9.5,
-                            color: lark.contentWeak,
+                            color: phoenix.contentWeak,
                           ),
                         ),
                       );
@@ -1692,12 +1709,12 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                                 ? FontWeight.w600
                                 : FontWeight.w400,
                             color: active
-                                ? lark.contentMain
+                                ? phoenix.contentMain
                                 : passed
-                                ? lark.contentSoft.withValues(alpha: 0.85)
+                                ? phoenix.contentSoft.withValues(alpha: 0.85)
                                 : data.synced
-                                ? lark.contentWeak
-                                : lark.contentSoft,
+                                ? phoenix.contentWeak
+                                : phoenix.contentSoft,
                           ),
                           child: Text(line.text.isEmpty ? '···' : line.text),
                         ),
@@ -1729,10 +1746,10 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: lark.brandContent.withValues(alpha: 0.14),
+                    color: phoenix.brandContent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(100),
                     border: Border.all(
-                      color: lark.brandContent.withValues(alpha: 0.25),
+                      color: phoenix.brandContent.withValues(alpha: 0.25),
                     ),
                   ),
                   child: Row(
@@ -1741,7 +1758,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                       Icon(
                         Icons.center_focus_strong_rounded,
                         size: 13,
-                        color: lark.brandContent,
+                        color: phoenix.brandContent,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -1749,7 +1766,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: lark.brandContent,
+                          color: phoenix.brandContent,
                         ),
                       ),
                     ],
@@ -1763,7 +1780,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
   }
 
   Widget _buildLoading(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1773,13 +1790,13 @@ class _LyricsPanelState extends State<_LyricsPanel> {
             height: 22,
             child: CircularProgressIndicator(
               strokeWidth: 2.2,
-              color: lark.brandContent,
+              color: phoenix.brandContent,
             ),
           ),
           const SizedBox(height: 14),
           Text(
             'Loading lyrics…',
-            style: TextStyle(fontSize: 12, color: lark.contentWeak),
+            style: TextStyle(fontSize: 12, color: phoenix.contentWeak),
           ),
         ],
       ),
@@ -1787,33 +1804,41 @@ class _LyricsPanelState extends State<_LyricsPanel> {
   }
 
   Widget _buildEmpty(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final song = widget.controller.current;
     final hasFile =
         song != null && LyricsService.audioPathForSong(song) != null;
     final canEdit = _canEditLyrics;
-    return Center(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Shrink the empty-state block when the panel is short so it
-          // cannot overflow the stacked panel at small window heights.
-          final compact = constraints.maxHeight < 150;
-          final veryCompact = constraints.maxHeight < 110;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              28,
-              compact ? 8 : 16,
-              28,
-              compact ? 12 : 24,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Shrink the empty-state block when the panel is short, and
+        // scroll it when even the compact tiers don't fit: at
+        // intermediate heights they still overflowed the panel by a
+        // few pixels (the debug "BOTTOM OVERFLOWED" strip, clipping
+        // the Search online button in release builds).
+        final compact = constraints.maxHeight < 150;
+        final veryCompact = constraints.maxHeight < 110;
+        final verticalPadding = (compact ? 8 : 16) + (compact ? 12 : 24);
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            28,
+            compact ? 8 : 16,
+            28,
+            compact ? 12 : 24,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, constraints.maxHeight - verticalPadding),
             ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.max,
               children: [
                 if (!veryCompact) ...[
                   Icon(
                     Icons.lyrics_outlined,
                     size: compact ? 24 : 36,
-                    color: lark.contentWeak,
+                    color: phoenix.contentWeak,
                   ),
                   SizedBox(height: compact ? 8 : 14),
                 ],
@@ -1822,7 +1847,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                   style: TextStyle(
                     fontSize: compact ? 13 : 15,
                     fontWeight: FontWeight.w600,
-                    color: lark.contentMain,
+                    color: phoenix.contentMain,
                   ),
                 ),
                 if (!veryCompact) ...[
@@ -1837,7 +1862,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                     style: TextStyle(
                       fontSize: compact ? 11 : 12,
                       height: compact ? 1.35 : 1.5,
-                      color: lark.contentWeak,
+                      color: phoenix.contentWeak,
                     ),
                   ),
                 ],
@@ -1846,7 +1871,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                   message: canEdit ? 'Add lyrics' : _editDisabledReason,
                   child: Opacity(
                     opacity: canEdit ? 1 : 0.5,
-                    child: LarkButton(
+                    child: PhoenixButton(
                       key: const ValueKey('add-lyrics-button'),
                       label: 'Add lyrics',
                       icon: Icons.add_rounded,
@@ -1863,13 +1888,13 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                       : _editDisabledReason,
                   child: Opacity(
                     opacity: canEdit ? 1 : 0.5,
-                    child: LarkButton(
+                    child: PhoenixButton(
                       key: const ValueKey('search-online-lyrics-empty-button'),
                       label: 'Search online',
                       icon: Icons.cloud_download_outlined,
                       height: compact ? 32 : 38,
                       fontSize: 12.5,
-                      style: LarkButtonStyle.outline,
+                      style: PhoenixButtonStyle.outline,
                       onPressed: canEdit ? _openOnlineLyrics : null,
                     ),
                   ),
@@ -1882,15 +1907,15 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                     style: TextStyle(
                       fontSize: 10,
                       height: 1.35,
-                      color: lark.contentWeak,
+                      color: phoenix.contentWeak,
                     ),
                   ),
                 ],
               ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1914,9 +1939,9 @@ class _LyricsEditButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final enabled = onTap != null;
-    final foreground = enabled ? lark.brandContent : lark.contentWeak;
+    final foreground = enabled ? phoenix.brandContent : phoenix.contentWeak;
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -1927,7 +1952,7 @@ class _LyricsEditButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(100),
             color: enabled
-                ? lark.brandContent.withValues(alpha: 0.13)
+                ? phoenix.brandContent.withValues(alpha: 0.13)
                 : Colors.transparent,
           ),
           child: Row(
@@ -2054,16 +2079,16 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
   }
 
   Widget _field(TextEditingController ctrl, String label) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return TextField(
       controller: ctrl,
       onSubmitted: (_) => _search(),
-      style: TextStyle(fontSize: 13, color: lark.contentMain),
+      style: TextStyle(fontSize: 13, color: phoenix.contentMain),
       decoration: InputDecoration(
         labelText: label,
         isDense: true,
         filled: true,
-        fillColor: lark.bgMain.withValues(alpha: 0.5),
+        fillColor: phoenix.bgMain.withValues(alpha: 0.5),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -2071,18 +2096,18 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: lark.contentMain.withValues(alpha: 0.1),
+            color: phoenix.contentMain.withValues(alpha: 0.1),
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: lark.brandContent, width: 1.4),
+          borderSide: BorderSide(color: phoenix.brandContent, width: 1.4),
         ),
       ),
     );
   }
 
-  Widget _buildResults(LarkColors lark) {
+  Widget _buildResults(PhoenixColors phoenix) {
     if (_searching) {
       return const Center(
         child: Padding(
@@ -2113,14 +2138,14 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
         child: Text(
           'No matching lyrics in the repository yet.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: lark.contentWeak),
+          style: TextStyle(fontSize: 12.5, color: phoenix.contentWeak),
         ),
       );
     }
     return ListView.separated(
       shrinkWrap: true,
       itemCount: results.length,
-      separatorBuilder: (_, _) => Divider(height: 1, color: lark.hairline),
+      separatorBuilder: (_, _) => Divider(height: 1, color: phoenix.hairline),
       itemBuilder: (context, index) {
         final match = results[index];
         final installing = _installingPath == match.path;
@@ -2128,7 +2153,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              Icon(Icons.lyrics_outlined, size: 18, color: lark.contentSoft),
+              Icon(Icons.lyrics_outlined, size: 18, color: phoenix.contentSoft),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -2141,25 +2166,28 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: lark.contentMain,
+                        color: phoenix.contentMain,
                       ),
                     ),
                     Text(
                       match.path,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: lark.contentWeak),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: phoenix.contentWeak,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
-              LarkButton(
+              PhoenixButton(
                 label: installing ? 'Installing…' : 'Download & Install',
                 icon: Icons.download_rounded,
                 height: 34,
                 fontSize: 12,
-                style: LarkButtonStyle.tonal,
+                style: PhoenixButtonStyle.tonal,
                 onPressed: _installingPath == null
                     ? () => _install(match)
                     : null,
@@ -2173,7 +2201,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Dialog(
       child: Container(
         width: 520,
@@ -2187,7 +2215,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
               children: [
                 Icon(
                   Icons.cloud_download_outlined,
-                  color: lark.brandContent,
+                  color: phoenix.brandContent,
                   size: 22,
                 ),
                 const SizedBox(width: 10),
@@ -2197,7 +2225,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
                     style: context.texts.titleLarge,
                   ),
                 ),
-                LarkIconButton(
+                PhoenixIconButton(
                   icon: Icons.close_rounded,
                   tooltip: 'Close',
                   onTap: () => Navigator.of(context).pop(),
@@ -2208,7 +2236,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
             Text(
               'From the phoenix-lyrics repository on GitHub. Downloaded '
               'lyrics are saved next to the audio file.',
-              style: TextStyle(fontSize: 12, color: lark.contentSoft),
+              style: TextStyle(fontSize: 12, color: phoenix.contentSoft),
             ),
             const SizedBox(height: 16),
             Row(
@@ -2217,7 +2245,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
                 const SizedBox(width: 10),
                 Expanded(child: _field(_artistCtrl, 'Artist')),
                 const SizedBox(width: 10),
-                LarkButton(
+                PhoenixButton(
                   label: 'Search',
                   icon: Icons.search_rounded,
                   height: 40,
@@ -2227,7 +2255,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
               ],
             ),
             const SizedBox(height: 14),
-            Flexible(child: _buildResults(lark)),
+            Flexible(child: _buildResults(phoenix)),
           ],
         ),
       ),
@@ -2287,7 +2315,7 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
     if (text.trim().isEmpty) return;
     final parsed = LyricsService.parseLyrics(text);
     if (parsed.lines.isEmpty) {
-      showLarkSnack(
+      showPhoenixSnack(
         context,
         'No lyric lines found — check the text and try again.',
         icon: Icons.error_outline_rounded,
@@ -2332,7 +2360,7 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
       // picked file into the editor/UI isolate.
       if (await File(path).length() > maxLyricsFileBytes) {
         if (!mounted) return;
-        showLarkSnack(
+        showPhoenixSnack(
           context,
           'That lyrics file is too large to import.',
           icon: Icons.error_outline_rounded,
@@ -2346,7 +2374,7 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
       );
     } catch (_) {
       if (!mounted) return;
-      showLarkSnack(
+      showPhoenixSnack(
         context,
         'Could not import that file.',
         icon: Icons.error_outline_rounded,
@@ -2381,7 +2409,7 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final targetPath = LyricsService.lyricsFilePathForSong(widget.song);
     final fileName = targetPath == null ? 'song.lrc' : p.basename(targetPath);
     final title = widget.isEditing ? 'Edit lyrics' : 'Add lyrics';
@@ -2392,9 +2420,11 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
         width: 560,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: lark.isDark ? const Color(0xFF1A3326) : lark.bgOverlay,
+          color: phoenix.isDark ? const Color(0xFF1A3326) : phoenix.bgOverlay,
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: lark.contentMain.withValues(alpha: 0.08)),
+          border: Border.all(
+            color: phoenix.contentMain.withValues(alpha: 0.08),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
@@ -2414,15 +2444,15 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          lark.brandContent.withValues(alpha: 0.2),
-                          lark.brandContent.withValues(alpha: 0.06),
+                          phoenix.brandContent.withValues(alpha: 0.2),
+                          phoenix.brandContent.withValues(alpha: 0.06),
                         ],
                       ),
                     ),
                     child: Icon(
                       Icons.edit_rounded,
                       size: 21,
-                      color: lark.brandContent,
+                      color: phoenix.brandContent,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -2439,13 +2469,13 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
                           style: TextStyle(
                             fontSize: 11.5,
                             height: 1.4,
-                            color: lark.contentWeak,
+                            color: phoenix.contentWeak,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  LarkIconButton(
+                  PhoenixIconButton(
                     icon: Icons.close_rounded,
                     tooltip: 'Close',
                     size: 34,
@@ -2466,15 +2496,18 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
-                  color: lark.contentMain,
+                  color: phoenix.contentMain,
                 ),
                 decoration: InputDecoration(
                   hintText:
                       '[00:12.00]First line\n[00:18.00]Second line\n'
                       'Or plain lyrics — one line at a time.',
-                  hintStyle: TextStyle(color: lark.contentWeak, fontSize: 13),
+                  hintStyle: TextStyle(
+                    color: phoenix.contentWeak,
+                    fontSize: 13,
+                  ),
                   filled: true,
-                  fillColor: lark.bgMain.withValues(alpha: 0.5),
+                  fillColor: phoenix.bgMain.withValues(alpha: 0.5),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 13,
@@ -2482,13 +2515,13 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
-                      color: lark.contentMain.withValues(alpha: 0.08),
+                      color: phoenix.contentMain.withValues(alpha: 0.08),
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
-                      color: lark.brandContent.withValues(alpha: 0.6),
+                      color: phoenix.brandContent.withValues(alpha: 0.6),
                     ),
                   ),
                 ),
@@ -2534,11 +2567,14 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
                     onPressed: () => Navigator.of(context).pop(),
                     child: Text(
                       'Cancel',
-                      style: TextStyle(color: lark.contentSoft, fontSize: 12.5),
+                      style: TextStyle(
+                        color: phoenix.contentSoft,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
-                  LarkButton(
+                  PhoenixButton(
                     key: const ValueKey('lyrics-editor-save'),
                     label: 'Save lyrics',
                     icon: Icons.check_rounded,
@@ -2557,11 +2593,11 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
 
 class _QueuePanel extends StatelessWidget {
   const _QueuePanel({super.key, required this.controller});
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final queue = controller.queue;
 
     return SilkyListView.builder(
@@ -2583,7 +2619,7 @@ class _QueuePanel extends StatelessWidget {
                       fontSize: 9.5,
                       letterSpacing: 2,
                       fontWeight: FontWeight.w700,
-                      color: lark.contentWeak,
+                      color: phoenix.contentWeak,
                     ),
                   ),
                 ),
@@ -2592,7 +2628,7 @@ class _QueuePanel extends StatelessWidget {
                   formatLongDuration(controller.queueDuration),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, color: lark.contentWeak),
+                  style: TextStyle(fontSize: 10, color: phoenix.contentWeak),
                 ),
               ],
             ),
@@ -2614,11 +2650,11 @@ class _QueueRow extends StatelessWidget {
 
   final Song song;
   final int index;
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final current = controller.index == index;
     return HoverBuilder(
       builder: (context, hovered) => Material(
@@ -2632,9 +2668,9 @@ class _QueueRow extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               color: current
-                  ? lark.brandContent.withValues(alpha: 0.08)
+                  ? phoenix.brandContent.withValues(alpha: 0.08)
                   : hovered
-                  ? lark.contentMain.withValues(alpha: 0.05)
+                  ? phoenix.contentMain.withValues(alpha: 0.05)
                   : Colors.transparent,
             ),
             child: Row(
@@ -2652,7 +2688,7 @@ class _QueueRow extends StatelessWidget {
                             '${index + 1}',
                             style: TextStyle(
                               fontSize: 10,
-                              color: lark.contentWeak,
+                              color: phoenix.contentWeak,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
@@ -2683,7 +2719,9 @@ class _QueueRow extends StatelessWidget {
                           fontWeight: current
                               ? FontWeight.w600
                               : FontWeight.w500,
-                          color: current ? lark.brandContent : lark.contentMain,
+                          color: current
+                              ? phoenix.brandContent
+                              : phoenix.contentMain,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -2691,7 +2729,10 @@ class _QueueRow extends StatelessWidget {
                         song.artist,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10, color: lark.contentSoft),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: phoenix.contentSoft,
+                        ),
                       ),
                     ],
                   ),
@@ -2705,14 +2746,14 @@ class _QueueRow extends StatelessWidget {
                       child: Icon(
                         Icons.close_rounded,
                         size: 14,
-                        color: lark.contentWeak,
+                        color: phoenix.contentWeak,
                       ),
                     ),
                   )
                 else
                   Text(
                     song.formattedDuration,
-                    style: TextStyle(fontSize: 9.5, color: lark.contentWeak),
+                    style: TextStyle(fontSize: 9.5, color: phoenix.contentWeak),
                   ),
               ],
             ),

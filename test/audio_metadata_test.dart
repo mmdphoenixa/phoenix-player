@@ -300,11 +300,70 @@ void main() {
       expect(info.trackNo, 4);
       expect(info.duration, const Duration(milliseconds: 30500));
     });
+
+    test('ftyp magic wins over a wrong .mp3 extension (misnamed M4A)', () {
+      // Regression: MP4 payloads saved as .mp3 were parsed as MP3 —
+      // frame-sync hunting inside MP4 data produced a bogus duration
+      // (timeline showing ~half/double the real length). The parser
+      // must dispatch on the container magic, not the extension.
+      final moov = _mp4Moov();
+      final head = BytesBuilder()
+        ..add(_box('ftyp', [0, 0, 0, 0, ...'M4A isom'.codeUnits]).toList())
+        ..add(moov.toList());
+      final headBytes = head.takeBytes();
+      final info = AudioMetadataParser.parse(
+        head: headBytes,
+        tail: headBytes,
+        fileSize: headBytes.length,
+        extension: '.mp3',
+        mp4Moov: moov,
+      );
+      expect(info.title, 'Mp4 Title');
+      expect(info.artist, 'Mp4 Artist');
+      expect(info.duration, const Duration(milliseconds: 30500));
+    });
+
+    test(
+      'leaf payloads are not walked as nested boxes (no stack overflow)',
+      () {
+        // Regression: _parseMp4 used to recurse into EVERY box's payload,
+        // including sample-table/free-space leaves whose arbitrary bytes
+        // look like deeply nested boxes — real M4A files overflowed the
+        // stack (caught by the scanner as a failed parse → bitrate
+        // estimate duration). A leaf full of fake nested box headers
+        // must simply be skipped.
+        final fakeNested = BytesBuilder();
+        for (var i = 0; i < 2000; i++) {
+          fakeNested.add([0, 0, 0, 16, ...'free'.codeUnits, 0, 0, 0, 0]);
+        }
+        final moov = _box('moov', [
+          ..._mp4Moov().sublist(8), // mvhd + udta/meta/ilst contents
+          ..._box('trak', [
+            ..._box('mdia', [
+              ..._box('minf', [
+                ..._box('stbl', [
+                  ..._box('stts', fakeNested.takeBytes().toList()),
+                ]),
+              ]),
+            ]),
+          ]),
+        ]);
+        final info = AudioMetadataParser.parse(
+          head: moov,
+          tail: moov,
+          fileSize: moov.length,
+          extension: '.m4a',
+          mp4Moov: moov,
+        );
+        expect(info.title, 'Mp4 Title');
+        expect(info.duration, const Duration(milliseconds: 30500));
+      },
+    );
   });
 
   group('LibraryScanner integration', () {
     test('scanDirectory surfaces embedded tags and exact duration', () async {
-      final dir = await Directory.systemTemp.createTemp('lark_meta_test_');
+      final dir = await Directory.systemTemp.createTemp('phoenix_meta_test_');
       addTearDown(() async {
         try {
           await dir.delete(recursive: true);
@@ -323,6 +382,31 @@ void main() {
       expect(songs.single.album, 'Wav Album');
       expect(songs.single.year, 2021);
       expect(songs.single.duration, const Duration(seconds: 1));
+    });
+
+    test('scanDirectory reads moov for an M4A payload named .mp3', () async {
+      final dir = await Directory.systemTemp.createTemp('phoenix_meta_test_');
+      addTearDown(() async {
+        try {
+          await dir.delete(recursive: true);
+        } catch (_) {
+          // Best-effort cleanup.
+        }
+      });
+
+      // ftyp + moov boxes, but with an .mp3 name: the scanner must
+      // locate the moov by magic (not extension) so the duration
+      // comes from mvhd instead of a bogus MP3 frame estimate.
+      final bytes = BytesBuilder()
+        ..add(_box('ftyp', [0, 0, 0, 0, ...'M4A isom'.codeUnits]).toList())
+        ..add(_mp4Moov().toList());
+      final file = File('${dir.path}${Platform.pathSeparator}track.mp3');
+      await file.writeAsBytes(bytes.takeBytes());
+
+      final songs = await LibraryScanner.scanDirectory(dir.path);
+      expect(songs, hasLength(1));
+      expect(songs.single.title, 'Mp4 Title');
+      expect(songs.single.duration, const Duration(milliseconds: 30500));
     });
   });
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 import 'package:phoenix_player/widgets/dialogs.dart';
 
 class _Host extends StatefulWidget {
@@ -12,7 +12,9 @@ class _Host extends StatefulWidget {
 }
 
 class _HostState extends State<_Host> {
-  final LarkController _controller = LarkController(scanFn: (_) async => []);
+  final PhoenixController _controller = PhoenixController(
+    scanFn: (_) async => [],
+  );
 
   @override
   void dispose() {
@@ -37,10 +39,13 @@ void main() {
   testWidgets('first-run dialog asks for a music folder and can be skipped', (
     tester,
   ) async {
-    final palette = LarkPalette.resolve(LarkAccent.green, Brightness.dark);
+    final palette = PhoenixPalette.resolve(
+      PhoenixAccent.green,
+      Brightness.dark,
+    );
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildLarkTheme(palette, LarkAccent.green),
+        theme: buildPhoenixTheme(palette, PhoenixAccent.green),
         home: const _Host(),
       ),
     );

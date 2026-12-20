@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:silky_scroll/silky_scroll.dart';
 
 import '../data/library.dart';
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
 
 class SearchOverlay extends StatefulWidget {
   const SearchOverlay({super.key, required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   State<SearchOverlay> createState() => _SearchOverlayState();
@@ -24,7 +24,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
   Timer? _debounce;
   String _debouncedQuery = '';
 
-  LarkController get controller => widget.controller;
+  PhoenixController get controller => widget.controller;
 
   /// User playlists first (so they surface in quick picks), then smart.
   List<Playlist> get _playlists => [
@@ -99,7 +99,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     // Filter the library once per build (each getter scans every song);
     // previously _hasResults + the _Results params scanned it ~8 times.
     final songResults = _songResults;
@@ -133,10 +133,12 @@ class _SearchOverlayState extends State<SearchOverlay> {
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: lark.isDark ? lark.bgOverlayTop : lark.bgOverlay,
+                    color: phoenix.isDark
+                        ? phoenix.bgOverlayTop
+                        : phoenix.bgOverlay,
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: lark.contentMain.withValues(alpha: 0.09),
+                      color: phoenix.contentMain.withValues(alpha: 0.09),
                     ),
                   ),
                   child: Column(
@@ -158,7 +160,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
                       ),
                       Container(
                         height: 1,
-                        color: lark.contentMain.withValues(alpha: 0.06),
+                        color: phoenix.contentMain.withValues(alpha: 0.06),
                       ),
                       Flexible(
                         child: _query.isEmpty
@@ -234,12 +236,12 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
       child: Row(
         children: [
-          Icon(Icons.search_rounded, size: 22, color: lark.brandContent),
+          Icon(Icons.search_rounded, size: 22, color: phoenix.brandContent),
           const SizedBox(width: 12),
           Expanded(
             child: TextField(
@@ -248,18 +250,18 @@ class _SearchField extends StatelessWidget {
               onChanged: (_) => onChanged(),
               onSubmitted: (_) => onSubmitted(),
               textInputAction: TextInputAction.search,
-              style: TextStyle(fontSize: 16, color: lark.contentMain),
-              cursorColor: lark.brandContent,
+              style: TextStyle(fontSize: 16, color: phoenix.contentMain),
+              cursorColor: phoenix.brandContent,
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
                 hintText: 'Search songs, albums, artists, playlists…',
-                hintStyle: TextStyle(fontSize: 16, color: lark.contentWeak),
+                hintStyle: TextStyle(fontSize: 16, color: phoenix.contentWeak),
               ),
             ),
           ),
           if (control.text.isNotEmpty)
-            LarkIconButton(
+            PhoenixIconButton(
               icon: Icons.cancel_rounded,
               tooltip: 'Clear',
               size: 32,
@@ -276,7 +278,7 @@ class _SearchField extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
-                color: lark.contentMain.withValues(alpha: 0.1),
+                color: phoenix.contentMain.withValues(alpha: 0.1),
               ),
             ),
             child: Text(
@@ -285,11 +287,11 @@ class _SearchField extends StatelessWidget {
                 fontSize: 9,
                 letterSpacing: 0.6,
                 fontWeight: FontWeight.w600,
-                color: lark.contentWeak,
+                color: phoenix.contentWeak,
               ),
             ),
           ),
-          LarkIconButton(
+          PhoenixIconButton(
             icon: Icons.close_rounded,
             tooltip: 'Close search',
             size: 34,
@@ -310,7 +312,7 @@ class _EmptyState extends StatelessWidget {
     required this.onBrowse,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final List<Playlist> playlists;
   final ValueChanged<String> onHistory;
   final ValueChanged<Playlist> onPlaylist;
@@ -318,7 +320,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return SilkyListView(
       silkyConfig: silkyScrollConfig,
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
@@ -332,7 +334,7 @@ class _EmptyState extends StatelessWidget {
                   fontSize: 9,
                   letterSpacing: 1.8,
                   fontWeight: FontWeight.w700,
-                  color: lark.contentWeak,
+                  color: phoenix.contentWeak,
                 ),
               ),
               const Spacer(),
@@ -341,7 +343,7 @@ class _EmptyState extends StatelessWidget {
                 onTap: controller.clearSearchHistory,
                 child: Text(
                   'Clear',
-                  style: TextStyle(fontSize: 10.5, color: lark.contentWeak),
+                  style: TextStyle(fontSize: 10.5, color: phoenix.contentWeak),
                 ),
               ),
             ],
@@ -352,7 +354,7 @@ class _EmptyState extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final entry in controller.searchHistory)
-                LarkChip(
+                PhoenixChip(
                   label: entry,
                   icon: Icons.history_rounded,
                   small: true,
@@ -368,7 +370,7 @@ class _EmptyState extends StatelessWidget {
             fontSize: 9,
             letterSpacing: 1.8,
             fontWeight: FontWeight.w700,
-            color: lark.contentWeak,
+            color: phoenix.contentWeak,
           ),
         ),
         const SizedBox(height: 12),
@@ -403,7 +405,7 @@ class _EmptyState extends StatelessWidget {
             fontSize: 9,
             letterSpacing: 1.8,
             fontWeight: FontWeight.w700,
-            color: lark.contentWeak,
+            color: phoenix.contentWeak,
           ),
         ),
         const SizedBox(height: 10),
@@ -434,14 +436,14 @@ class _EmptyState extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: lark.contentMain,
+                            color: phoenix.contentMain,
                           ),
                         ),
                         Text(
                           playlist.meta,
                           style: TextStyle(
                             fontSize: 10,
-                            color: lark.contentWeak,
+                            color: phoenix.contentWeak,
                           ),
                         ),
                       ],
@@ -450,7 +452,7 @@ class _EmptyState extends StatelessWidget {
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 16,
-                    color: lark.contentWeak,
+                    color: phoenix.contentWeak,
                   ),
                 ],
               ),
@@ -476,7 +478,7 @@ class _BrowseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Expanded(
       child: InkWell(
         splashFactory: NoSplash.splashFactory,
@@ -485,27 +487,29 @@ class _BrowseTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: lark.bgMain.withValues(alpha: 0.25),
+            color: phoenix.bgMain.withValues(alpha: 0.25),
             borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: lark.contentMain.withValues(alpha: 0.05)),
+            border: Border.all(
+              color: phoenix.contentMain.withValues(alpha: 0.05),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 17, color: lark.brandContent),
+              Icon(icon, size: 17, color: phoenix.brandContent),
               const SizedBox(height: 9),
               Text(
                 label,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: lark.contentMain,
+                  color: phoenix.contentMain,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 detail,
-                style: TextStyle(fontSize: 9.5, color: lark.contentWeak),
+                style: TextStyle(fontSize: 9.5, color: phoenix.contentWeak),
               ),
             ],
           ),
@@ -521,7 +525,7 @@ class _NoResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -533,12 +537,12 @@ class _NoResults extends StatelessWidget {
               height: 62,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: lark.contentMain.withValues(alpha: 0.05),
+                color: phoenix.contentMain.withValues(alpha: 0.05),
               ),
               child: Icon(
                 Icons.search_off_rounded,
                 size: 27,
-                color: lark.contentWeak,
+                color: phoenix.contentWeak,
               ),
             ),
             const SizedBox(height: 14),
@@ -546,7 +550,7 @@ class _NoResults extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               'Try a different spelling, an artist name, or an album.',
-              style: TextStyle(fontSize: 11.5, color: lark.contentWeak),
+              style: TextStyle(fontSize: 11.5, color: phoenix.contentWeak),
             ),
           ],
         ),
@@ -574,7 +578,7 @@ class _Results extends StatelessWidget {
   final List<Album> albums;
   final List<Artist> artists;
   final List<Playlist> playlists;
-  final LarkController controller;
+  final PhoenixController controller;
   final ValueChanged<Song> onSong;
   final ValueChanged<Album> onAlbum;
   final ValueChanged<Artist> onArtist;
@@ -582,7 +586,7 @@ class _Results extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return SilkyListView(
       silkyConfig: silkyScrollConfig,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
@@ -645,10 +649,10 @@ class _Results extends StatelessWidget {
           children: [
             Text(
               'Enter plays the first match · Esc closes',
-              style: TextStyle(fontSize: 9.5, color: lark.contentWeak),
+              style: TextStyle(fontSize: 9.5, color: phoenix.contentWeak),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.keyboard_rounded, size: 12, color: lark.contentWeak),
+            Icon(Icons.keyboard_rounded, size: 12, color: phoenix.contentWeak),
           ],
         ),
       ],
@@ -671,7 +675,7 @@ class _ResultHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
       child: Row(
@@ -682,7 +686,7 @@ class _ResultHeader extends StatelessWidget {
               fontSize: 9,
               letterSpacing: 1.7,
               fontWeight: FontWeight.w700,
-              color: lark.contentWeak,
+              color: phoenix.contentWeak,
             ),
           ),
           const SizedBox(width: 7),
@@ -690,11 +694,11 @@ class _ResultHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              color: lark.contentMain.withValues(alpha: 0.05),
+              color: phoenix.contentMain.withValues(alpha: 0.05),
             ),
             child: Text(
               '$count',
-              style: TextStyle(fontSize: 8.5, color: lark.contentWeak),
+              style: TextStyle(fontSize: 8.5, color: phoenix.contentWeak),
             ),
           ),
           const Spacer(),
@@ -710,7 +714,7 @@ class _ResultHeader extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: lark.brandContent,
+                    color: phoenix.brandContent,
                   ),
                 ),
               ),
@@ -729,12 +733,12 @@ class _ResultSong extends StatelessWidget {
   });
 
   final Song song;
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => InkWell(
         splashFactory: NoSplash.splashFactory,
@@ -745,7 +749,7 @@ class _ResultSong extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(11),
             color: hovered
-                ? lark.contentMain.withValues(alpha: 0.05)
+                ? phoenix.contentMain.withValues(alpha: 0.05)
                 : Colors.transparent,
           ),
           child: Row(
@@ -788,8 +792,8 @@ class _ResultSong extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: controller.isCurrent(song)
-                            ? lark.brandContent
-                            : lark.contentMain,
+                            ? phoenix.brandContent
+                            : phoenix.contentMain,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -797,7 +801,10 @@ class _ResultSong extends StatelessWidget {
                       '${song.artist} · ${song.album}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10, color: lark.contentSoft),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: phoenix.contentSoft,
+                      ),
                     ),
                   ],
                 ),
@@ -808,15 +815,15 @@ class _ResultSong extends StatelessWidget {
                     : Icons.play_arrow_rounded,
                 size: 14,
                 color: controller.isLiked(song)
-                    ? lark.brandContent
-                    : lark.contentWeak,
+                    ? phoenix.brandContent
+                    : phoenix.contentWeak,
               ),
               const SizedBox(width: 10),
               Text(
                 song.formattedDuration,
                 style: TextStyle(
                   fontSize: 10,
-                  color: lark.contentWeak,
+                  color: phoenix.contentWeak,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -848,7 +855,7 @@ class _ResultTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => InkWell(
         splashFactory: NoSplash.splashFactory,
@@ -859,7 +866,7 @@ class _ResultTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(11),
             color: hovered
-                ? lark.contentMain.withValues(alpha: 0.05)
+                ? phoenix.contentMain.withValues(alpha: 0.05)
                 : Colors.transparent,
           ),
           child: Row(
@@ -884,7 +891,7 @@ class _ResultTile extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: lark.contentMain,
+                        color: phoenix.contentMain,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -892,7 +899,10 @@ class _ResultTile extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10, color: lark.contentSoft),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: phoenix.contentSoft,
+                      ),
                     ),
                   ],
                 ),
@@ -900,7 +910,7 @@ class _ResultTile extends StatelessWidget {
               if (trailing != null)
                 Text(
                   trailing!,
-                  style: TextStyle(fontSize: 9.5, color: lark.contentWeak),
+                  style: TextStyle(fontSize: 9.5, color: phoenix.contentWeak),
                 ),
               const SizedBox(width: 6),
             ],

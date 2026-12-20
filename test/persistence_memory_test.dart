@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
 import 'package:phoenix_player/services/settings_service.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 import 'package:phoenix_player/screens/music_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,7 +39,7 @@ void main() {
       'music_folders': [_folder],
       'auto_scan': false,
       // Black accent (index 5) + light mode.
-      'accent': LarkAccent.black.index,
+      'accent': PhoenixAccent.black.index,
       'theme_mode': ThemeMode.light.index,
       // Songs sorted by Duration (3), Albums by Newest (2).
       'section_sorts_json': '{"songs":3,"albums":2}',
@@ -54,10 +54,10 @@ void main() {
   testWidgets('controller restores last accent/mode and resumes paused', (
     tester,
   ) async {
-    final controller = LarkController(scanFn: fakeScan);
+    final controller = PhoenixController(scanFn: fakeScan);
 
     // Appearance is restored synchronously at construction.
-    expect(controller.accent, LarkAccent.black);
+    expect(controller.accent, PhoenixAccent.black);
     expect(controller.themeMode, ThemeMode.light);
 
     await tester.runAsync(() async {
@@ -91,15 +91,15 @@ void main() {
     addTearDown(tester.view.reset);
 
     final controller = await tester.runAsync(() async {
-      final c = LarkController(scanFn: fakeScan);
+      final c = PhoenixController(scanFn: fakeScan);
       await c.addMusicFolder(_folder);
       return c;
     });
     addTearDown(controller!.dispose);
 
-    final theme = buildLarkTheme(
-      LarkPalette.resolve(LarkAccent.black, Brightness.light),
-      LarkAccent.black,
+    final theme = buildPhoenixTheme(
+      PhoenixPalette.resolve(PhoenixAccent.black, Brightness.light),
+      PhoenixAccent.black,
     );
     await tester.pumpWidget(
       MaterialApp(

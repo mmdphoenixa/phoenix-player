@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:phoenix_player/data/library.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
 import 'package:phoenix_player/services/settings_service.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 ScannedSong scanned(String filePath) {
@@ -45,7 +45,7 @@ void main() {
         await File(s.filePath).writeAsBytes(const [0]);
       }
       Future<List<ScannedSong>> scan(_) async => songs;
-      final controller = LarkController(scanFn: scan);
+      final controller = PhoenixController(scanFn: scan);
       await controller.addMusicFolder(dir.path);
       return (controller: controller, dir: dir, scan: scan);
     });
@@ -68,7 +68,7 @@ void main() {
     }
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
-    expect(controller.recentlyPlayed.length, LarkController.maxRecentPlayed);
+    expect(controller.recentlyPlayed.length, PhoenixController.maxRecentPlayed);
     expect(controller.recentlyPlayed.first.id, byIndex(25).id);
     expect(controller.recentlyPlayed.last.id, byIndex(6).id);
     expect(
@@ -76,14 +76,14 @@ void main() {
           .firstWhere((pl) => pl.id == 'smart_recent')
           .songs
           .length,
-      LarkController.maxRecentPlayed,
+      PhoenixController.maxRecentPlayed,
     );
 
     // Re-playing an older song moves it to the front (no duplicates).
     controller.playSong(byIndex(10));
     await tester.pump();
     expect(controller.recentlyPlayed.first.id, byIndex(10).id);
-    expect(controller.recentlyPlayed.length, LarkController.maxRecentPlayed);
+    expect(controller.recentlyPlayed.length, PhoenixController.maxRecentPlayed);
     expect(
       controller.recentlyPlayed.where((s) => s.id == byIndex(10).id),
       hasLength(1),
@@ -96,12 +96,12 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getStringList('recently_played_ids');
     expect(stored, isNotNull);
-    expect(stored!.length, LarkController.maxRecentPlayed);
+    expect(stored!.length, PhoenixController.maxRecentPlayed);
     expect(stored.first, byIndex(10).id);
 
     // A fresh controller (app restart) restores the same history.
     final restarted = await tester.runAsync(() async {
-      final c = LarkController(scanFn: setup.scan);
+      final c = PhoenixController(scanFn: setup.scan);
       await c.addMusicFolder(dir.path);
       return c;
     });

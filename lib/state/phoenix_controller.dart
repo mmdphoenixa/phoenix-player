@@ -6,12 +6,12 @@ import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/library.dart';
-import '../theme/lark_theme.dart';
+import '../theme/phoenix_theme.dart';
 import '../services/settings_service.dart';
 import '../services/audio_service.dart';
 import '../services/library_scanner.dart';
 
-enum LarkRepeatMode { off, all, one }
+enum PhoenixRepeatMode { off, all, one }
 
 /// Scans [folders] for audio files. Injectable for tests.
 typedef LibraryScanFn = Future<List<ScannedSong>> Function(
@@ -25,8 +25,8 @@ typedef LibraryWatchFn = Stream<String> Function(String folder);
 /// shuffle, repeat, favourites, equalizer and sleep timer. The library is
 /// populated exclusively from the user's scanned music folders; until a
 /// folder is added the queue is empty and [current] is null.
-class LarkController extends ChangeNotifier {
-  LarkController({
+class PhoenixController extends ChangeNotifier {
+  PhoenixController({
     LibraryScanFn? scanFn,
     LibraryWatchFn? watchFn,
     // 1.5s debounce: bursts of filesystem events (downloads, OneDrive,
@@ -38,7 +38,7 @@ class LarkController extends ChangeNotifier {
     // The periodic tick timer starts lazily (see _syncTickTimer) only while
     // playing or a sleep deadline is pending — no 2Hz wakeups while idle.
     // Engine completion is bound lazily via [bindAudioService] so tests can
-    // construct LarkController before WidgetsFlutterBinding is initialized.
+    // construct PhoenixController before WidgetsFlutterBinding is initialized.
     // Restore equalizer state from settings so it survives restarts.
     _restoreAppearance();
     _restoreEqFromSettings();
@@ -52,11 +52,33 @@ class LarkController extends ChangeNotifier {
   /// Connects the audio engine's track-completed callback to queue
   /// advancement. Must be called after `WidgetsFlutterBinding.ensureInitialized`
   /// (i.e. from main.dart), because it touches [AudioService.instance].
+  bool _audioBound = false;
+
   void bindAudioService() {
+    if (_audioBound) return;
+    _audioBound = true;
     AudioService.instance.onTrackCompleted = (completedSong) {
       if (completedSong == null || completedSong.id != current?.id) return;
       next(automatic: true);
     };
+    // Adopt the engine's reported duration as soon as it arrives —
+    // including while paused (session restore loads the track paused),
+    // where the periodic _tick does not run. See the duration getter.
+    AudioService.instance.addListener(_onAudioServiceChange);
+  }
+
+  void _onAudioServiceChange() {
+    if (_disposed) return;
+    final audio = AudioService.instance;
+    final cur = current;
+    if (cur == null || audio.usingFallback) return;
+    if (audio.currentSong?.id != cur.id) return;
+    final engineDuration = audio.duration;
+    if (engineDuration > Duration.zero && engineDuration != _engineDuration) {
+      _engineDuration = engineDuration;
+      _engineDurationSongId = cur.id;
+      notifyListeners();
+    }
   }
 
   void _restoreEqFromSettings() {
@@ -187,13 +209,13 @@ class LarkController extends ChangeNotifier {
   // Appearance
   // ---------------------------------------------------------------------------
 
-  LarkAccent _accent = LarkAccent.green;
+  PhoenixAccent _accent = PhoenixAccent.green;
   ThemeMode _themeMode = ThemeMode.dark;
 
-  LarkAccent get accent => _accent;
+  PhoenixAccent get accent => _accent;
   ThemeMode get themeMode => _themeMode;
 
-  set accent(LarkAccent value) {
+  set accent(PhoenixAccent value) {
     if (_accent == value) return;
     _accent = value;
     SettingsService.instance.setAccent(value);
@@ -323,7 +345,7 @@ class LarkController extends ChangeNotifier {
   double _volume = 0.72;
   bool _muted = false;
   bool _shuffle = false;
-  LarkRepeatMode _repeat = LarkRepeatMode.off;
+  PhoenixRepeatMode _repeat = PhoenixRepeatMode.off;
   double _previousVolume = 0.72;
 
   /// Last playback failure reported by the audio engine (e.g. unsupported
@@ -458,7 +480,25 @@ class LarkController extends ChangeNotifier {
 
   bool get isPlaying => _playing;
   Duration get position => _position;
-  Duration get duration => current?.duration ?? Duration.zero;
+
+  /// Engine-reported duration for the current track, adopted in [_tick]
+  /// once the engine has loaded it. Scanned metadata durations are
+  /// estimates for some files (VBR MP3s without Xing frame counts,
+  /// misnamed containers), and a wrong estimate makes the timeline
+  /// disagree with real playback (e.g. showing double length while
+  /// the engine correctly ends the track at its true midpoint).
+  String? _engineDurationSongId;
+  Duration _engineDuration = Duration.zero;
+
+  Duration get duration {
+    final song = current;
+    if (song == null) return Duration.zero;
+    if (_engineDurationSongId == song.id && _engineDuration > Duration.zero) {
+      return _engineDuration;
+    }
+    return song.duration;
+  }
+
   double get progress => duration.inMilliseconds == 0
       ? 0
       : (_position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
@@ -486,8 +526,8 @@ class LarkController extends ChangeNotifier {
     notifyListeners();
   }
 
-  LarkRepeatMode get repeat => _repeat;
-  set repeat(LarkRepeatMode value) {
+  PhoenixRepeatMode get repeat => _repeat;
+  set repeat(PhoenixRepeatMode value) {
     if (_repeat == value) return;
     _repeat = value;
     SettingsService.instance.setRepeat(value);
@@ -665,7 +705,7 @@ class LarkController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (automatic && _repeat == LarkRepeatMode.one) {
+    if (automatic && _repeat == PhoenixRepeatMode.one) {
       _position = Duration.zero;
       // The engine sits in its completed state here; resetting only the
       // controller clock left it silent while the UI claimed to play.
@@ -691,7 +731,7 @@ class LarkController extends ChangeNotifier {
       return;
     }
     if (automatic &&
-        _repeat == LarkRepeatMode.off &&
+        _repeat == PhoenixRepeatMode.off &&
         _index == _queue.length - 1) {
       _playing = false;
       _position = duration;
@@ -772,9 +812,9 @@ class LarkController extends ChangeNotifier {
 
   void cycleRepeat() {
     _repeat = switch (_repeat) {
-      LarkRepeatMode.off => LarkRepeatMode.all,
-      LarkRepeatMode.all => LarkRepeatMode.one,
-      LarkRepeatMode.one => LarkRepeatMode.off,
+      PhoenixRepeatMode.off => PhoenixRepeatMode.all,
+      PhoenixRepeatMode.all => PhoenixRepeatMode.one,
+      PhoenixRepeatMode.one => PhoenixRepeatMode.off,
     };
     SettingsService.instance.setRepeat(_repeat);
     notifyListeners();
@@ -852,8 +892,8 @@ class LarkController extends ChangeNotifier {
   Song? _peekNextSong() {
     if (_queue.isEmpty) return null;
     if (sleepAtTrackEnd) return null;
-    if (_repeat == LarkRepeatMode.one) return current;
-    if (_repeat == LarkRepeatMode.off && _index >= _queue.length - 1) {
+    if (_repeat == PhoenixRepeatMode.one) return current;
+    if (_repeat == PhoenixRepeatMode.off && _index >= _queue.length - 1) {
       return null;
     }
     final displayed = queue;
@@ -935,6 +975,18 @@ class LarkController extends ChangeNotifier {
       // remains only for the fallback path (no real file / no plugin),
       // where the engine has no position of its own.
       final audio = AudioService.instance;
+      // Adopt the engine's duration for the current track (Media
+      // Foundation measures the real stream; scanned metadata is an
+      // estimate for some containers). See the duration getter.
+      final currentSong = current;
+      if (!audio.usingFallback &&
+          currentSong != null &&
+          audio.currentSong?.id == currentSong.id &&
+          audio.duration > Duration.zero &&
+          audio.duration != _engineDuration) {
+        _engineDuration = audio.duration;
+        _engineDurationSongId = currentSong.id;
+      }
       final listenedDuration = duration;
       if (!audio.usingFallback &&
           listenedDuration > Duration.zero &&
@@ -2061,6 +2113,9 @@ class LarkController extends ChangeNotifier {
     _persistSession();
     _stopLibraryWatcher();
     _timer?.cancel();
+    if (_audioBound) {
+      AudioService.instance.removeListener(_onAudioServiceChange);
+    }
     _eqVersion.dispose();
     super.dispose();
   }

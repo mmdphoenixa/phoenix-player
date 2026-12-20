@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:phoenix_player/services/library_scanner.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 import 'package:phoenix_player/widgets/compact_player.dart';
 import 'package:phoenix_player/widgets/mini_player.dart';
 
@@ -19,11 +19,11 @@ import 'package:phoenix_player/widgets/mini_player.dart';
 /// (the yellow/black Flutter overflow strip in the corner), and by
 /// ~71px at 1400px with the sleep chip shown. The cluster must now be
 /// gated/shrunk by the slot width actually available.
-Future<({LarkController controller, Directory dir})> _setup(
+Future<({PhoenixController controller, Directory dir})> _setup(
   WidgetTester tester,
 ) async {
   return (await tester.runAsync(() async {
-    final dir = await Directory.systemTemp.createTemp('lark_mini_test_');
+    final dir = await Directory.systemTemp.createTemp('phoenix_mini_test_');
     final audio = File(p.join(dir.path, 'song.mp3'));
     await audio.writeAsBytes(const [0]);
     final scanned = ScannedSong(
@@ -36,23 +36,23 @@ Future<({LarkController controller, Directory dir})> _setup(
       fileSize: 1,
       modifiedTime: DateTime(2026, 1, 1),
     );
-    final controller = LarkController(scanFn: (_) async => [scanned]);
+    final controller = PhoenixController(scanFn: (_) async => [scanned]);
     await controller.addMusicFolder(dir.path);
     return (controller: controller, dir: dir);
   }))!;
 }
 
 Widget _app(Widget child) {
-  final palette = LarkPalette.resolve(LarkAccent.green, Brightness.dark);
+  final palette = PhoenixPalette.resolve(PhoenixAccent.green, Brightness.dark);
   return MaterialApp(
-    theme: buildLarkTheme(palette, LarkAccent.green),
+    theme: buildPhoenixTheme(palette, PhoenixAccent.green),
     home: Scaffold(
       body: Align(alignment: Alignment.topLeft, child: child),
     ),
   );
 }
 
-Widget _miniBar(LarkController controller, double width) {
+Widget _miniBar(PhoenixController controller, double width) {
   return SizedBox(
     width: width,
     child: MiniPlayer(

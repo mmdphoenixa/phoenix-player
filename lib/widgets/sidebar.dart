@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:silky_scroll/silky_scroll.dart';
 
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import 'common.dart';
-import 'lark_logo.dart';
+import 'phoenix_logo.dart';
 
-class LarkSidebar extends StatelessWidget {
-  const LarkSidebar({
+class PhoenixSidebar extends StatelessWidget {
+  const PhoenixSidebar({
     super.key,
     required this.controller,
     required this.rail,
@@ -15,23 +15,23 @@ class LarkSidebar extends StatelessWidget {
     required this.onSleepTimer,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final bool rail;
   final VoidCallback onEqualizer;
   final VoidCallback onSleepTimer;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final width = rail ? 78.0 : 244.0;
 
     return Container(
       width: width,
       decoration: BoxDecoration(
         // Deep accent shade in dark mode (follows the theme color);
-        // plain bgMain in light mode. See LarkPalette.chromeBg.
-        color: lark.chromeBg,
-        border: Border(right: BorderSide(color: lark.hairline)),
+        // plain bgMain in light mode. See PhoenixPalette.chromeBg.
+        color: phoenix.chromeBg,
+        border: Border(right: BorderSide(color: phoenix.hairline)),
       ),
       child: SafeArea(
         // Two layout modes, switched on the available height:
@@ -67,7 +67,7 @@ class LarkSidebar extends StatelessWidget {
                     child: Text(
                       'BROWSE',
                       style: context.texts.labelSmall?.copyWith(
-                        color: lark.contentWeak,
+                        color: phoenix.contentWeak,
                         letterSpacing: 1.8,
                         fontSize: 9.5,
                       ),
@@ -104,7 +104,7 @@ class LarkSidebar extends StatelessWidget {
                     child: Text(
                       'TOOLS',
                       style: context.texts.labelSmall?.copyWith(
-                        color: lark.contentWeak,
+                        color: phoenix.contentWeak,
                         letterSpacing: 1.8,
                         fontSize: 9.5,
                       ),
@@ -130,7 +130,7 @@ class LarkSidebar extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: lark.brandContent.withValues(alpha: 0.16),
+                            color: phoenix.brandContent.withValues(alpha: 0.16),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -138,7 +138,7 @@ class LarkSidebar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w600,
-                              color: lark.brandContent,
+                              color: phoenix.brandContent,
                             ),
                           ),
                         )
@@ -150,7 +150,7 @@ class LarkSidebar extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Tooltip(
                       message: 'Sleep timer آ· ${controller.sleepLabel}',
-                      child: LarkIconButton(
+                      child: PhoenixIconButton(
                         icon: Icons.bedtime_rounded,
                         active: true,
                         onTap: onSleepTimer,
@@ -176,7 +176,7 @@ class LarkSidebar extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 9.5,
                         letterSpacing: 0.2,
-                        color: lark.contentWeak.withValues(alpha: 0.65),
+                        color: phoenix.contentWeak.withValues(alpha: 0.65),
                       ),
                     ),
                   )
@@ -211,17 +211,17 @@ class _Brand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => Padding(
         padding: EdgeInsets.symmetric(horizontal: rail ? 0 : 20),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LarkBird(size: rail ? 32 : 34),
+            PhoenixBird(size: rail ? 32 : 34),
             if (!rail) ...[
               const SizedBox(width: 10),
-              LarkWordmark(height: 19, color: lark.contentMain),
+              PhoenixWordmark(height: 19, color: phoenix.contentMain),
             ],
           ],
         ),
@@ -242,7 +242,7 @@ class _NavButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final int index;
-  final LarkController controller;
+  final PhoenixController controller;
   final bool rail;
 
   @override
@@ -311,7 +311,7 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
 
     // In rail mode, don't create label/trailing widgets at all to avoid layout issues
     final labelWidget = !rail
@@ -321,7 +321,7 @@ class _SidebarItem extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? lark.contentMain : lark.contentSoft,
+                color: selected ? phoenix.contentMain : phoenix.contentSoft,
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -342,13 +342,13 @@ class _SidebarItem extends StatelessWidget {
           gradient: selected
               ? LinearGradient(
                   colors: [
-                    lark.brandContent.withValues(alpha: 0.16),
-                    lark.brandContent.withValues(alpha: 0.06),
+                    phoenix.brandContent.withValues(alpha: 0.16),
+                    phoenix.brandContent.withValues(alpha: 0.06),
                   ],
                 )
               : null,
           color: !selected && hovered
-              ? lark.contentMain.withValues(alpha: 0.05)
+              ? phoenix.contentMain.withValues(alpha: 0.05)
               : null,
         ),
         child: Row(
@@ -361,14 +361,14 @@ class _SidebarItem extends StatelessWidget {
               height: selected ? 18 : 0,
               margin: EdgeInsets.only(right: rail ? 0 : 11),
               decoration: BoxDecoration(
-                color: lark.brandContent,
+                color: phoenix.brandContent,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
             Icon(
               icon,
               size: 20,
-              color: selected ? lark.brandContent : lark.contentSoft,
+              color: selected ? phoenix.brandContent : phoenix.contentSoft,
             ),
             if (!rail) ...[
               const SizedBox(width: 12),
@@ -401,11 +401,11 @@ class _SidebarItem extends StatelessWidget {
 class _CustomBackgroundCard extends StatelessWidget {
   const _CustomBackgroundCard({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
       child: Material(
@@ -420,12 +420,15 @@ class _CustomBackgroundCard extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: lark.isDark
-                    ? [lark.brandBg, lark.bgOverlayTop.withValues(alpha: 0.85)]
-                    : [lark.brandBg, lark.bgOverlayTop],
+                colors: phoenix.isDark
+                    ? [
+                        phoenix.brandBg,
+                        phoenix.bgOverlayTop.withValues(alpha: 0.85),
+                      ]
+                    : [phoenix.brandBg, phoenix.bgOverlayTop],
               ),
               border: Border.all(
-                color: lark.brandContent.withValues(alpha: 0.12),
+                color: phoenix.brandContent.withValues(alpha: 0.12),
               ),
             ),
             child: Stack(
@@ -437,7 +440,7 @@ class _CustomBackgroundCard extends StatelessWidget {
                     opacity: 0.12,
                     child: Transform.rotate(
                       angle: -0.18,
-                      child: const LarkBird(size: 102),
+                      child: const PhoenixBird(size: 102),
                     ),
                   ),
                 ),
@@ -451,7 +454,7 @@ class _CustomBackgroundCard extends StatelessWidget {
                           Icon(
                             Icons.wallpaper_rounded,
                             size: 15,
-                            color: lark.brandContent,
+                            color: phoenix.brandContent,
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -463,7 +466,7 @@ class _CustomBackgroundCard extends StatelessWidget {
                                 fontFamily: kDisplayFont,
                                 fontSize: 15,
                                 letterSpacing: 0.4,
-                                color: lark.contentMain,
+                                color: phoenix.contentMain,
                               ),
                             ),
                           ),
@@ -474,7 +477,7 @@ class _CustomBackgroundCard extends StatelessWidget {
                         'Set custom background for player',
                         style: TextStyle(
                           fontSize: 10.5,
-                          color: lark.contentSoft,
+                          color: phoenix.contentSoft,
                           height: 1.35,
                         ),
                       ),
@@ -485,7 +488,7 @@ class _CustomBackgroundCard extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: lark.contentMain.withValues(alpha: 0.10),
+                          color: phoenix.contentMain.withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -493,7 +496,7 @@ class _CustomBackgroundCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: lark.contentMain,
+                            color: phoenix.contentMain,
                           ),
                         ),
                       ),

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../theme/lark_theme.dart';
+import '../theme/phoenix_theme.dart';
 
 /// Phoenix Player brand mark (assets/phoenix-pic/phoenix-player-logo.png).
 /// The class keeps its historical name so existing call sites (sidebar
 /// brand, splash, about card) pick up the new branding without churn.
-class LarkBird extends StatelessWidget {
-  const LarkBird({super.key, this.size = 32, this.glow = false});
+class PhoenixBird extends StatelessWidget {
+  const PhoenixBird({super.key, this.size = 32, this.glow = false});
 
   final double size;
   final bool glow;
@@ -41,8 +41,8 @@ class LarkBird extends StatelessWidget {
 
 /// "Phoenix Player" wordmark text, sized by [height] like the traced
 /// vector wordmark it replaces.
-class LarkWordmark extends StatelessWidget {
-  const LarkWordmark({super.key, this.height = 22, this.color});
+class PhoenixWordmark extends StatelessWidget {
+  const PhoenixWordmark({super.key, this.height = 22, this.color});
 
   final double height;
   final Color? color;
@@ -66,6 +66,9 @@ class LarkWordmark extends StatelessWidget {
             fontSize: height * 0.92,
             height: 1.0,
             letterSpacing: 0.2,
+            // Never underlined, whatever the ambient style provides
+            // (the splash subtree has no Material ancestor).
+            decoration: TextDecoration.none,
             color: color ?? Theme.of(context).colorScheme.onSurface,
           ),
         ),

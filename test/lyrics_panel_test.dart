@@ -7,15 +7,15 @@ import 'package:phoenix_player/data/library.dart';
 import 'package:phoenix_player/screens/full_player.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
 import 'package:phoenix_player/services/lyrics_service.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 
 /// Creates a real temp music folder: a dummy audio file plus a synced
 /// sidecar .lrc, indexed through a fake scanner (no audio decoding needed).
-Future<({LarkController controller, Directory dir, List<LyricLine> lines})>
+Future<({PhoenixController controller, Directory dir, List<LyricLine> lines})>
 _setUpController(WidgetTester tester) async {
   return (await tester.runAsync(() async {
-    final dir = await Directory.systemTemp.createTemp('lark_lyrics_test_');
+    final dir = await Directory.systemTemp.createTemp('phoenix_lyrics_test_');
     final audio = File(p.join(dir.path, 'song.mp3'));
     await audio.writeAsBytes(const [0]);
     final lrc = File(p.join(dir.path, 'song.lrc'));
@@ -33,7 +33,7 @@ _setUpController(WidgetTester tester) async {
       fileSize: 1,
       modifiedTime: DateTime(2026, 1, 1),
     );
-    final controller = LarkController(scanFn: (_) async => [scanned]);
+    final controller = PhoenixController(scanFn: (_) async => [scanned]);
     await controller.addMusicFolder(dir.path);
     return (controller: controller, dir: dir, lines: lines);
   }))!;
@@ -41,17 +41,17 @@ _setUpController(WidgetTester tester) async {
 
 Future<void> _pumpPlayer(
   WidgetTester tester,
-  LarkController controller, {
+  PhoenixController controller, {
   Directory? musicDir,
 }) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  final palette = LarkPalette.resolve(LarkAccent.green, Brightness.dark);
+  final palette = PhoenixPalette.resolve(PhoenixAccent.green, Brightness.dark);
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildLarkTheme(palette, LarkAccent.green),
+      theme: buildPhoenixTheme(palette, PhoenixAccent.green),
       home: FullPlayer(
         controller: controller,
         onClose: () {},
@@ -92,8 +92,8 @@ void main() {
 
     double fontSizeOf(String text) {
       final element = tester.element(find.text(text));
-      final animated =
-          element.findAncestorWidgetOfExactType<AnimatedDefaultTextStyle>();
+      final animated = element
+          .findAncestorWidgetOfExactType<AnimatedDefaultTextStyle>();
       return animated!.style.fontSize!;
     }
 
@@ -131,8 +131,8 @@ void main() {
 
     double fontSizeOf(String text) {
       final element = tester.element(find.text(text));
-      final animated =
-          element.findAncestorWidgetOfExactType<AnimatedDefaultTextStyle>();
+      final animated = element
+          .findAncestorWidgetOfExactType<AnimatedDefaultTextStyle>();
       return animated!.style.fontSize!;
     }
 
@@ -203,7 +203,7 @@ void main() {
   testWidgets('full player shows an empty state with no library', (
     tester,
   ) async {
-    final controller = LarkController();
+    final controller = PhoenixController();
     await _pumpPlayer(tester, controller);
 
     expect(find.text('Nothing to play yet'), findsOneWidget);

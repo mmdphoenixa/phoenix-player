@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../data/library.dart';
 import '../platform/platform.dart';
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import 'artwork.dart';
 import 'common.dart';
 
@@ -21,21 +21,21 @@ class CompactPlayer extends StatelessWidget {
     required this.onExpand,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final song = controller.current;
 
     return Material(
-      color: lark.bgMain,
+      color: phoenix.bgMain,
       child: Container(
         height: 132,
         decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: lark.contentMain.withValues(alpha: 0.08)),
+            top: BorderSide(color: phoenix.contentMain.withValues(alpha: 0.08)),
           ),
         ),
         child: Padding(
@@ -72,7 +72,7 @@ class CompactPlayer extends StatelessWidget {
                                       fontWeight: FontWeight.w600,
                                       color: controller.playbackError != null
                                           ? const Color(0xFFFF8A80)
-                                          : lark.contentMain,
+                                          : phoenix.contentMain,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -82,7 +82,7 @@ class CompactPlayer extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: lark.contentSoft,
+                                      color: phoenix.contentSoft,
                                     ),
                                   ),
                                   const SizedBox(height: 7),
@@ -128,19 +128,19 @@ class _DragArea extends StatelessWidget {
 class _CompactControls extends StatelessWidget {
   const _CompactControls({required this.controller, required this.onExpand});
 
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LarkIconButton(
+            PhoenixIconButton(
               icon: Icons.skip_previous_rounded,
               tooltip: 'Previous',
               size: 28,
@@ -150,7 +150,7 @@ class _CompactControls extends StatelessWidget {
             const SizedBox(width: 2),
             _MiniPlayButton(controller: controller),
             const SizedBox(width: 2),
-            LarkIconButton(
+            PhoenixIconButton(
               icon: Icons.skip_next_rounded,
               tooltip: 'Next',
               size: 28,
@@ -163,7 +163,7 @@ class _CompactControls extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LarkIconButton(
+            PhoenixIconButton(
               icon: Icons.fullscreen_rounded,
               tooltip: 'Expand (double-click the bar)',
               size: 26,
@@ -171,12 +171,12 @@ class _CompactControls extends StatelessWidget {
               onTap: onExpand,
             ),
             const SizedBox(width: 4),
-            LarkIconButton(
+            PhoenixIconButton(
               icon: Icons.close_rounded,
               tooltip: 'Close',
               size: 26,
               iconSize: 15,
-              color: lark.contentSoft,
+              color: phoenix.contentSoft,
               onTap: () => unawaited(closeWindow()),
             ),
           ],
@@ -189,7 +189,7 @@ class _CompactControls extends StatelessWidget {
 class _MiniPlayButton extends StatelessWidget {
   const _MiniPlayButton({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +205,7 @@ class _MiniPlayButton extends StatelessWidget {
 class _CompactProgress extends StatefulWidget {
   const _CompactProgress({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   State<_CompactProgress> createState() => _CompactProgressState();
@@ -239,7 +239,7 @@ class _CompactProgressState extends State<_CompactProgress> {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final controller = widget.controller;
     final progress = controller.progress.clamp(0.0, 1.0);
 
@@ -250,11 +250,11 @@ class _CompactProgressState extends State<_CompactProgress> {
           borderRadius: BorderRadius.circular(2),
           child: Container(
             height: 3,
-            color: lark.contentMain.withValues(alpha: 0.14),
+            color: phoenix.contentMain.withValues(alpha: 0.14),
             child: FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: progress,
-              child: Container(color: lark.brandContent),
+              child: Container(color: phoenix.brandContent),
             ),
           ),
         ),
@@ -263,12 +263,12 @@ class _CompactProgressState extends State<_CompactProgress> {
           children: [
             Text(
               formatDuration(controller.position),
-              style: TextStyle(fontSize: 8.5, color: lark.contentWeak),
+              style: TextStyle(fontSize: 8.5, color: phoenix.contentWeak),
             ),
             const Spacer(),
             Text(
               formatDuration(controller.duration),
-              style: TextStyle(fontSize: 8.5, color: lark.contentWeak),
+              style: TextStyle(fontSize: 8.5, color: phoenix.contentWeak),
             ),
           ],
         ),
@@ -280,12 +280,12 @@ class _CompactProgressState extends State<_CompactProgress> {
 class _EmptyBar extends StatelessWidget {
   const _EmptyBar({required this.controller, required this.onExpand});
 
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Row(
       children: [
         Expanded(
@@ -297,13 +297,13 @@ class _EmptyBar extends StatelessWidget {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: lark.contentMain.withValues(alpha: 0.06),
+                    color: phoenix.contentMain.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     Icons.music_off_rounded,
                     size: 24,
-                    color: lark.contentWeak,
+                    color: phoenix.contentWeak,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -319,7 +319,7 @@ class _EmptyBar extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: lark.contentMain,
+                          color: phoenix.contentMain,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -327,7 +327,10 @@ class _EmptyBar extends StatelessWidget {
                         'Add a music folder to start listening.',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: lark.contentSoft),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: phoenix.contentSoft,
+                        ),
                       ),
                     ],
                   ),
@@ -337,7 +340,7 @@ class _EmptyBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        LarkButton(
+        PhoenixButton(
           label: 'Add folder',
           icon: Icons.folder_open_rounded,
           height: 30,
@@ -349,7 +352,7 @@ class _EmptyBar extends StatelessWidget {
           },
         ),
         const SizedBox(width: 4),
-        LarkIconButton(
+        PhoenixIconButton(
           icon: Icons.close_rounded,
           tooltip: 'Close',
           size: 26,

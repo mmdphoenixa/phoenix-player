@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 
 /// Light/dark mode verification across all accent palettes: every
 /// resolved palette must be complete, flag its brightness correctly,
 /// and keep brand colours distinct per accent.
 void main() {
   test('all accents resolve in both brightnesses', () {
-    for (final accent in LarkAccent.values) {
-      final dark = LarkPalette.resolve(accent, Brightness.dark);
-      final light = LarkPalette.resolve(accent, Brightness.light);
+    for (final accent in PhoenixAccent.values) {
+      final dark = PhoenixPalette.resolve(accent, Brightness.dark);
+      final light = PhoenixPalette.resolve(accent, Brightness.light);
       expect(dark.isDark, isTrue, reason: '$accent dark');
       expect(light.isDark, isFalse, reason: '$accent light');
       for (final palette in [dark, light]) {
@@ -40,17 +40,17 @@ void main() {
 
   test('each accent has a distinct brand colour', () {
     final brands = <Color>{
-      for (final accent in LarkAccent.values)
-        LarkPalette.resolve(accent, Brightness.dark).brandMain,
+      for (final accent in PhoenixAccent.values)
+        PhoenixPalette.resolve(accent, Brightness.dark).brandMain,
     };
-    expect(brands.length, LarkAccent.values.length);
+    expect(brands.length, PhoenixAccent.values.length);
   });
 
   test('full themes build for both modes and every accent', () {
-    for (final accent in LarkAccent.values) {
+    for (final accent in PhoenixAccent.values) {
       for (final brightness in Brightness.values) {
-        final palette = LarkPalette.resolve(accent, brightness);
-        final theme = buildLarkTheme(palette, accent);
+        final palette = PhoenixPalette.resolve(accent, brightness);
+        final theme = buildPhoenixTheme(palette, accent);
         expect(theme.brightness, brightness, reason: '$accent $brightness');
         expect(theme.textTheme.displayMedium?.fontFamily, 'TiltWarp');
       }

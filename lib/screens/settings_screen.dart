@@ -7,25 +7,26 @@ import 'package:silky_scroll/silky_scroll.dart';
 import '../data/library.dart';
 import '../services/settings_service.dart';
 import '../services/update_service.dart';
-import '../state/lark_controller.dart';
-import '../theme/lark_theme.dart';
+import '../state/phoenix_controller.dart';
+import '../theme/phoenix_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/dialogs.dart';
-import '../widgets/lark_logo.dart';
+import '../widgets/phoenix_logo.dart';
+import '../platform/platform.dart';
 import '../services/library_scanner.dart';
 
 /// Manual update check (Settings → About): queries GitHub Releases,
 /// offers the newest Setup installer, then hands over to the wizard.
 Future<void> _checkForUpdates(
   BuildContext context,
-  LarkController controller,
+  PhoenixController controller,
 ) async {
   UpdateInfo? info;
   try {
     info = await UpdateService.checkForUpdate(kAppVersion);
   } catch (_) {
     if (context.mounted) {
-      showLarkSnack(
+      showPhoenixSnack(
         context,
         'Could not check for updates. Check your connection and try again.',
         icon: Icons.cloud_off_rounded,
@@ -35,7 +36,7 @@ Future<void> _checkForUpdates(
   }
   if (!context.mounted) return;
   if (info == null) {
-    showLarkSnack(
+    showPhoenixSnack(
       context,
       'Phoenix Player $kAppVersion is up to date.',
       icon: Icons.check_circle_rounded,
@@ -60,7 +61,7 @@ Future<void> _checkForUpdates(
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: const Text('Later'),
         ),
-        LarkButton(
+        PhoenixButton(
           label: 'Download & install',
           icon: Icons.download_rounded,
           height: 38,
@@ -108,7 +109,7 @@ Future<void> _checkForUpdates(
     progress.dispose();
     if (context.mounted) {
       Navigator.of(context).pop();
-      showLarkSnack(
+      showPhoenixSnack(
         context,
         'Update download failed. Try again later.',
         icon: Icons.error_outline_rounded,
@@ -139,7 +140,7 @@ class SettingsScreen extends StatelessWidget {
     this.active = true,
   });
 
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onEqualizer;
   final VoidCallback onSleepTimer;
 
@@ -150,7 +151,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!active) return const SizedBox.shrink();
-    final lark = context.lark;
+    final phoenix = context.phoenix;
 
     return ControlledScrollbar(
       child: (scrollController) => SilkySingleChildScrollView(
@@ -169,7 +170,7 @@ class SettingsScreen extends StatelessWidget {
                   title: 'Settings',
                   subtitle: 'Tune the sound, the look and the little details.',
                   actions: [
-                    LarkTextureButton(
+                    PhoenixTextureButton(
                       icon: controller.themeMode == ThemeMode.dark
                           ? Icons.light_mode_rounded
                           : Icons.dark_mode_rounded,
@@ -188,12 +189,12 @@ class SettingsScreen extends StatelessWidget {
                       children: [
                         _SettingsCard(
                           title: 'Appearance',
-                          subtitle: 'Lark adapts to the room you are in.',
+                          subtitle: 'Phoenix adapts to the room you are in.',
                           children: [
                             _SettingRow(
                               icon: Icons.contrast_rounded,
                               title: 'Theme',
-                              subtitle: 'Dark is the classic Lark look. Light is gentler in daylight.',
+                              subtitle: 'Dark is the classic Phoenix look. Light is gentler in daylight.',
                               trailing: _ThemeSwitch(controller: controller),
                             ),
                             const _RowDivider(),
@@ -278,7 +279,7 @@ class SettingsScreen extends StatelessWidget {
                                         textAlign: TextAlign.right,
                                         style: TextStyle(
                                           fontSize: 10.5,
-                                          color: lark.contentSoft,
+                                          color: phoenix.contentSoft,
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
@@ -336,7 +337,7 @@ class SettingsScreen extends StatelessWidget {
                                         ? 'Active · stops at end of track'
                                         : 'Active · stops in ${controller.sleepLabel ?? 'a moment'}')
                                   : 'Pause playback after a while (with a fade-out), or at the end of the current track.',
-                              trailing: LarkButton(
+                              trailing: PhoenixButton(
                                 label: controller.sleepActive
                                     ? 'Edit'
                                     : 'Set timer',
@@ -345,7 +346,7 @@ class SettingsScreen extends StatelessWidget {
                                   horizontal: 14,
                                 ),
                                 fontSize: 11.5,
-                                style: LarkButtonStyle.tonal,
+                                style: PhoenixButtonStyle.tonal,
                                 onPressed: onSleepTimer,
                               ),
                             ),
@@ -368,7 +369,7 @@ class SettingsScreen extends StatelessWidget {
                                   onRemove: () async {
                                     await controller.removeMusicFolder(folder);
                                     if (!context.mounted) return;
-                                    showLarkSnack(
+                                    showPhoenixSnack(
                                       context,
                                       'Removed folder: $folder',
                                       icon: Icons.folder_off_rounded,
@@ -388,7 +389,7 @@ class SettingsScreen extends StatelessWidget {
                                   'Phoenix Player will index every supported audio file in it.',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: lark.contentSoft,
+                                    color: phoenix.contentSoft,
                                   ),
                                 ),
                               ),
@@ -401,7 +402,7 @@ class SettingsScreen extends StatelessWidget {
                                   path,
                                 );
                                 if (!context.mounted) return;
-                                showLarkSnack(
+                                showPhoenixSnack(
                                   context,
                                   added > 0
                                       ? 'Added folder · $added songs indexed'
@@ -420,7 +421,7 @@ class SettingsScreen extends StatelessWidget {
                                   : controller.isWatchingLibrary
                                   ? 'Folders are watched live · rescan now.'
                                   : 'Re-index every configured folder now.',
-                              trailing: LarkButton(
+                              trailing: PhoenixButton(
                                 label: controller.isScanningLibrary
                                     ? 'Scanning…'
                                     : 'Rescan',
@@ -429,13 +430,13 @@ class SettingsScreen extends StatelessWidget {
                                   horizontal: 14,
                                 ),
                                 fontSize: 11.5,
-                                style: LarkButtonStyle.outline,
+                                style: PhoenixButtonStyle.outline,
                                 onPressed: controller.isScanningLibrary
                                     ? null
                                     : () async {
                                         await controller.scanLibraryFolders();
                                         if (!context.mounted) return;
-                                        showLarkSnack(
+                                        showPhoenixSnack(
                                           context,
                                           'Library rescanned · ${controller.allSongs.length} songs',
                                           icon: Icons.check_circle_rounded,
@@ -449,18 +450,18 @@ class SettingsScreen extends StatelessWidget {
                                 Icon(
                                   Icons.offline_bolt_rounded,
                                   size: 14,
-                                  color: lark.contentWeak,
+                                  color: phoenix.contentWeak,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
                                   '${controller.allSongs.length} songs · ${controller.allAlbums.length} albums · ${formatLongDuration(controller.libraryTotalDuration)}',
                                   style: TextStyle(
                                     fontSize: 10.5,
-                                    color: lark.contentWeak,
+                                    color: phoenix.contentWeak,
                                   ),
                                 ),
                                 const Spacer(),
-                                LarkButton(
+                                PhoenixButton(
                                   label: 'Rescan',
                                   icon: Icons.refresh_rounded,
                                   height: 34,
@@ -468,8 +469,8 @@ class SettingsScreen extends StatelessWidget {
                                     horizontal: 12,
                                   ),
                                   fontSize: 11.5,
-                                  style: LarkButtonStyle.ghost,
-                                  onPressed: () => showLarkSnack(
+                                  style: PhoenixButtonStyle.ghost,
+                                  onPressed: () => showPhoenixSnack(
                                     context,
                                     'Library is up to date',
                                     icon: Icons.check_circle_rounded,
@@ -503,7 +504,7 @@ class SettingsScreen extends StatelessWidget {
                 Text(
                   'Phoenix Player for Windows · version $kAppVersion',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 10, color: lark.contentWeak),
+                  style: TextStyle(fontSize: 10, color: phoenix.contentWeak),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -515,8 +516,8 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class LarkTextureButton extends StatelessWidget {
-  const LarkTextureButton({
+class PhoenixTextureButton extends StatelessWidget {
+  const PhoenixTextureButton({
     super.key,
     required this.icon,
     required this.label,
@@ -529,7 +530,7 @@ class LarkTextureButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => Material(
         color: Colors.transparent,
@@ -542,23 +543,23 @@ class LarkTextureButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: hovered
-                  ? lark.contentMain.withValues(alpha: 0.08)
-                  : lark.bgOverlay.withValues(alpha: 0.55),
+                  ? phoenix.contentMain.withValues(alpha: 0.08)
+                  : phoenix.bgOverlay.withValues(alpha: 0.55),
               borderRadius: BorderRadius.circular(100),
               border: Border.all(
-                color: lark.contentMain.withValues(alpha: 0.09),
+                color: phoenix.contentMain.withValues(alpha: 0.09),
               ),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 16, color: lark.contentSoft),
+                Icon(icon, size: 16, color: phoenix.contentSoft),
                 const SizedBox(width: 7),
                 Text(
                   label,
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: lark.contentSoft,
+                    color: phoenix.contentSoft,
                   ),
                 ),
               ],
@@ -583,12 +584,14 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Container(
       decoration: BoxDecoration(
-        color: lark.bgOverlay.withValues(alpha: lark.isDark ? 0.42 : 0.55),
+        color: phoenix.bgOverlay.withValues(
+          alpha: phoenix.isDark ? 0.42 : 0.55,
+        ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: lark.contentMain.withValues(alpha: 0.06)),
+        border: Border.all(color: phoenix.contentMain.withValues(alpha: 0.06)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -605,7 +608,7 @@ class _SettingsCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: TextStyle(fontSize: 11, color: lark.contentWeak),
+                  style: TextStyle(fontSize: 11, color: phoenix.contentWeak),
                 ),
               ],
             ),
@@ -637,7 +640,7 @@ class _SettingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -646,7 +649,7 @@ class _SettingRow extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: lark.contentMain,
+            color: phoenix.contentMain,
           ),
         ),
         const SizedBox(height: 2),
@@ -655,7 +658,7 @@ class _SettingRow extends StatelessWidget {
           style: TextStyle(
             fontSize: 10.5,
             height: 1.35,
-            color: lark.contentWeak,
+            color: phoenix.contentWeak,
           ),
         ),
       ],
@@ -673,9 +676,9 @@ class _SettingRow extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
-              color: lark.contentMain.withValues(alpha: 0.05),
+              color: phoenix.contentMain.withValues(alpha: 0.05),
             ),
-            child: Icon(icon, size: 17, color: lark.contentSoft),
+            child: Icon(icon, size: 17, color: phoenix.contentSoft),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -711,7 +714,7 @@ class _RowDivider extends StatelessWidget {
       padding: const EdgeInsets.only(left: 56, right: 10),
       child: Container(
         height: 1,
-        color: context.lark.contentMain.withValues(alpha: 0.05),
+        color: context.phoenix.contentMain.withValues(alpha: 0.05),
       ),
     );
   }
@@ -720,17 +723,17 @@ class _RowDivider extends StatelessWidget {
 class _ThemeSwitch extends StatelessWidget {
   const _ThemeSwitch({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: lark.contentMain.withValues(alpha: 0.05),
+        color: phoenix.contentMain.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: lark.contentMain.withValues(alpha: 0.07)),
+        border: Border.all(color: phoenix.contentMain.withValues(alpha: 0.07)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -768,7 +771,7 @@ class _ThemeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return InkWell(
       splashFactory: NoSplash.splashFactory,
       borderRadius: BorderRadius.circular(100),
@@ -777,7 +780,7 @@ class _ThemeOption extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: selected
-              ? lark.brandContent.withValues(alpha: 0.14)
+              ? phoenix.brandContent.withValues(alpha: 0.14)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(100),
         ),
@@ -786,7 +789,7 @@ class _ThemeOption extends StatelessWidget {
             Icon(
               icon,
               size: 13,
-              color: selected ? lark.brandContent : lark.contentWeak,
+              color: selected ? phoenix.brandContent : phoenix.contentWeak,
             ),
             const SizedBox(width: 5),
             Text(
@@ -794,7 +797,7 @@ class _ThemeOption extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? lark.brandContent : lark.contentWeak,
+                color: selected ? phoenix.brandContent : phoenix.contentWeak,
               ),
             ),
           ],
@@ -807,20 +810,20 @@ class _ThemeOption extends StatelessWidget {
 class _AccentPicker extends StatelessWidget {
   const _AccentPicker({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Wrap(
       spacing: 10,
       runSpacing: 8,
       children: [
-        for (final accent in LarkAccent.values)
+        for (final accent in PhoenixAccent.values)
           _AccentSwatch(
             accent: accent,
             selected: controller.accent == accent,
-            dark: lark.isDark,
+            dark: phoenix.isDark,
             onTap: () => controller.accent = accent,
           ),
       ],
@@ -836,14 +839,14 @@ class _AccentSwatch extends StatelessWidget {
     required this.onTap,
   });
 
-  final LarkAccent accent;
+  final PhoenixAccent accent;
   final bool selected;
   final bool dark;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final palette = LarkPalette.resolve(
+    final palette = PhoenixPalette.resolve(
       accent,
       dark ? Brightness.dark : Brightness.light,
     );
@@ -859,7 +862,7 @@ class _AccentSwatch extends StatelessWidget {
             color: selected
                 ? palette.brandContent.withValues(alpha: 0.12)
                 : hovered
-                ? context.lark.contentMain.withValues(alpha: 0.04)
+                ? context.phoenix.contentMain.withValues(alpha: 0.04)
                 : Colors.transparent,
             border: selected
                 ? Border.all(color: palette.brandContent.withValues(alpha: 0.5))
@@ -878,7 +881,7 @@ class _AccentSwatch extends StatelessWidget {
                     end: Alignment.bottomRight,
                     // Black's brand gradient is near-white in dark mode;
                     // show charcoal so the swatch reads as black.
-                    colors: accent == LarkAccent.black
+                    colors: accent == PhoenixAccent.black
                         ? const [Color(0xFF3A3A44), Color(0xFF141419)]
                         : [palette.brandContent, palette.brandMain],
                   ),
@@ -899,7 +902,7 @@ class _AccentSwatch extends StatelessWidget {
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: selected
                       ? palette.brandContent
-                      : context.lark.contentSoft,
+                      : context.phoenix.contentSoft,
                 ),
               ),
             ],
@@ -917,7 +920,7 @@ class _AccentSwatch extends StatelessWidget {
 class _PlayerBackgroundCard extends StatelessWidget {
   const _PlayerBackgroundCard({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -960,17 +963,17 @@ class _PlayerBackgroundCard extends StatelessWidget {
 class _BackgroundModeSwitch extends StatelessWidget {
   const _BackgroundModeSwitch({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: lark.contentMain.withValues(alpha: 0.05),
+        color: phoenix.contentMain.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: lark.contentMain.withValues(alpha: 0.07)),
+        border: Border.all(color: phoenix.contentMain.withValues(alpha: 0.07)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1012,7 +1015,7 @@ class _BackgroundModeSwitch extends StatelessWidget {
 class _GradientPresetPicker extends StatelessWidget {
   const _GradientPresetPicker({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -1044,12 +1047,12 @@ class _GradientSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     // Ambient has no fixed palette (it follows the cover): preview it
     // with the deep chrome tones instead of brand colors, which render
     // near-white under the black accent in dark mode.
     final colors = preset.colors.isEmpty
-        ? [lark.bgOverlayTop, lark.brandBg]
+        ? [phoenix.bgOverlayTop, phoenix.brandBg]
         : preset.colors;
     return HoverBuilder(
       builder: (context, hovered) => InkWell(
@@ -1061,12 +1064,12 @@ class _GradientSwatch extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             color: selected
-                ? lark.brandContent.withValues(alpha: 0.12)
+                ? phoenix.brandContent.withValues(alpha: 0.12)
                 : hovered
-                ? lark.contentMain.withValues(alpha: 0.04)
+                ? phoenix.contentMain.withValues(alpha: 0.04)
                 : Colors.transparent,
             border: selected
-                ? Border.all(color: lark.brandContent.withValues(alpha: 0.5))
+                ? Border.all(color: phoenix.brandContent.withValues(alpha: 0.5))
                 : null,
           ),
           child: Row(
@@ -1089,8 +1092,8 @@ class _GradientSwatch extends StatelessWidget {
                         size: 12,
                         // Pale ambient preview in light mode needs a
                         // dark check; dark preset gradients keep white.
-                        color: preset.colors.isEmpty && !lark.isDark
-                            ? lark.bgMain
+                        color: preset.colors.isEmpty && !phoenix.isDark
+                            ? phoenix.bgMain
                             : Colors.white,
                       )
                     : null,
@@ -1101,7 +1104,7 @@ class _GradientSwatch extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? lark.brandContent : lark.contentSoft,
+                  color: selected ? phoenix.brandContent : phoenix.contentSoft,
                 ),
               ),
             ],
@@ -1115,12 +1118,12 @@ class _GradientSwatch extends StatelessWidget {
 class _EqualizerSummary extends StatelessWidget {
   const _EqualizerSummary({required this.controller, required this.onTap});
 
-  final LarkController controller;
+  final PhoenixController controller;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return HoverBuilder(
       builder: (context, hovered) => Material(
         color: Colors.transparent,
@@ -1133,7 +1136,7 @@ class _EqualizerSummary extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               color: hovered
-                  ? lark.contentMain.withValues(alpha: 0.04)
+                  ? phoenix.contentMain.withValues(alpha: 0.04)
                   : Colors.transparent,
             ),
             child: Row(
@@ -1143,12 +1146,12 @@ class _EqualizerSummary extends StatelessWidget {
                   height: 34,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10),
-                    color: lark.brandContent.withValues(alpha: 0.1),
+                    color: phoenix.brandContent.withValues(alpha: 0.1),
                   ),
                   child: Icon(
                     Icons.graphic_eq_rounded,
                     size: 17,
-                    color: lark.brandContent,
+                    color: phoenix.brandContent,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1161,7 +1164,7 @@ class _EqualizerSummary extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: lark.contentMain,
+                          color: phoenix.contentMain,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1169,7 +1172,7 @@ class _EqualizerSummary extends StatelessWidget {
                         '${controller.eqPreset} · ${controller.eqEnabled ? 'enabled' : 'off'} · saved on this device',
                         style: TextStyle(
                           fontSize: 10.5,
-                          color: lark.contentWeak,
+                          color: phoenix.contentWeak,
                         ),
                       ),
                     ],
@@ -1192,11 +1195,13 @@ class _EqualizerSummary extends StatelessWidget {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(4),
                                 color: controller.eqEnabled
-                                    ? lark.brandContent.withValues(
+                                    ? phoenix.brandContent.withValues(
                                         alpha:
                                             0.35 + controller.eqBands[i] * 0.5,
                                       )
-                                    : lark.contentWeak.withValues(alpha: 0.3),
+                                    : phoenix.contentWeak.withValues(
+                                        alpha: 0.3,
+                                      ),
                               ),
                             ),
                           ),
@@ -1208,7 +1213,7 @@ class _EqualizerSummary extends StatelessWidget {
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
-                  color: lark.contentWeak,
+                  color: phoenix.contentWeak,
                 ),
               ],
             ),
@@ -1236,7 +1241,7 @@ class _LibraryFolder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Row(
@@ -1246,9 +1251,9 @@ class _LibraryFolder extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
-              color: lark.contentMain.withValues(alpha: 0.05),
+              color: phoenix.contentMain.withValues(alpha: 0.05),
             ),
-            child: Icon(icon, size: 17, color: lark.contentSoft),
+            child: Icon(icon, size: 17, color: phoenix.contentSoft),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1265,14 +1270,17 @@ class _LibraryFolder extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: lark.contentMain,
+                          color: phoenix.contentMain,
                         ),
                       ),
                     ),
                     const SizedBox(width: 7),
                     Text(
                       '$count songs',
-                      style: TextStyle(fontSize: 9.5, color: lark.contentWeak),
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        color: phoenix.contentWeak,
+                      ),
                     ),
                   ],
                 ),
@@ -1283,26 +1291,26 @@ class _LibraryFolder extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 10,
-                    color: lark.contentWeak,
+                    color: phoenix.contentWeak,
                     fontFamily: 'Consolas',
                   ),
                 ),
               ],
             ),
           ),
-          LarkIconButton(
+          PhoenixIconButton(
             icon: Icons.folder_open_rounded,
             tooltip: 'Open folder',
             size: 30,
             iconSize: 15,
-            onTap: () => showLarkSnack(
+            onTap: () => showPhoenixSnack(
               context,
               'Picked up from $path',
               icon: Icons.folder_rounded,
             ),
           ),
           if (onRemove != null)
-            LarkIconButton(
+            PhoenixIconButton(
               icon: Icons.folder_off_rounded,
               tooltip: 'Remove folder',
               size: 30,
@@ -1322,7 +1330,7 @@ class _LibraryFolderAddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Row(
@@ -1332,9 +1340,9 @@ class _LibraryFolderAddButton extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
-              color: lark.contentMain.withValues(alpha: 0.05),
+              color: phoenix.contentMain.withValues(alpha: 0.05),
             ),
-            child: Icon(Icons.folder, size: 17, color: lark.contentSoft),
+            child: Icon(Icons.folder, size: 17, color: phoenix.contentSoft),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1346,18 +1354,18 @@ class _LibraryFolderAddButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: lark.contentMain,
+                    color: phoenix.contentMain,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Browse for folders containing music files',
-                  style: TextStyle(fontSize: 9.5, color: lark.contentWeak),
+                  style: TextStyle(fontSize: 9.5, color: phoenix.contentWeak),
                 ),
               ],
             ),
           ),
-          LarkButton(
+          PhoenixButton(
             label: 'Select',
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1373,11 +1381,11 @@ class _LibraryFolderAddButton extends StatelessWidget {
 class _AboutCard extends StatelessWidget {
   const _AboutCard({required this.controller});
 
-  final LarkController controller;
+  final PhoenixController controller;
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
+    final phoenix = context.phoenix;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1385,121 +1393,223 @@ class _AboutCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            lark.brandBg.withValues(alpha: 0.85),
-            lark.bgOverlay.withValues(alpha: 0.55),
+            phoenix.brandBg.withValues(alpha: 0.85),
+            phoenix.bgOverlay.withValues(alpha: 0.55),
           ],
         ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: lark.brandContent.withValues(alpha: 0.1)),
+        border: Border.all(color: phoenix.brandContent.withValues(alpha: 0.1)),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Stack below 760: at ~712 the wide Row (brand + text + actions)
-          // overflowed by ~51px at the minimum window size.
-          final narrow = constraints.maxWidth < 760;
-          final brand = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const LarkBird(size: 40),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Stack below 760: at ~712 the wide Row (brand + text + actions)
+              // overflowed by ~51px at the minimum window size.
+              final narrow = constraints.maxWidth < 760;
+              final brand = Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Phoenix Player',
-                    style: context.texts.titleMedium?.copyWith(
-                      fontFamily: kDisplayFont,
-                      fontSize: 18,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Version $kAppVersion · Windows x64',
-                    style: TextStyle(fontSize: 10, color: lark.contentWeak),
+                  const PhoenixBird(size: 40),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Phoenix Player',
+                        style: context.texts.titleMedium?.copyWith(
+                          fontFamily: kDisplayFont,
+                          fontSize: 18,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Version $kAppVersion · Windows x64',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: phoenix.contentWeak,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ],
-          );
-          final actions = Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              LarkButton(
-                label: 'Check for updates',
-                icon: Icons.system_update_rounded,
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 13),
-                fontSize: 11.5,
-                style: LarkButtonStyle.tonal,
-                onPressed: () =>
-                    unawaited(_checkForUpdates(context, controller)),
-              ),
-              LarkButton(
-                label: 'Keyboard shortcuts',
-                icon: Icons.keyboard_rounded,
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 13),
-                fontSize: 11.5,
-                style: LarkButtonStyle.tonal,
-                onPressed: () => showLarkShortcutsDialog(context),
-              ),
-              LarkButton(
-                label: 'Licences',
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 13),
-                fontSize: 11.5,
-                style: LarkButtonStyle.outline,
-                onPressed: () => showLicensePage(
-                  context: context,
-                  applicationName: 'Phoenix Player for Windows',
-                  applicationVersion: kAppVersion,
-                  applicationIcon: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: LarkBird(size: 42),
+              );
+              final actions = Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  PhoenixButton(
+                    label: 'Check for updates',
+                    icon: Icons.system_update_rounded,
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    fontSize: 11.5,
+                    style: PhoenixButtonStyle.tonal,
+                    onPressed: () =>
+                        unawaited(_checkForUpdates(context, controller)),
                   ),
-                ),
-              ),
-            ],
-          );
-          if (narrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                brand,
-                const SizedBox(height: 16),
-                Text(
-                  'A desktop music player for your own library. Tag reading, artwork and playlists all stay on this device — nothing is uploaded anywhere.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.5,
-                    color: lark.contentSoft,
+                  PhoenixButton(
+                    label: 'Keyboard shortcuts',
+                    icon: Icons.keyboard_rounded,
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    fontSize: 11.5,
+                    style: PhoenixButtonStyle.tonal,
+                    onPressed: () => showPhoenixShortcutsDialog(context),
                   ),
-                ),
-                const SizedBox(height: 14),
-                actions,
-              ],
-            );
-          }
-          return Row(
-            children: [
-              brand,
-              const SizedBox(width: 26),
-              Expanded(
-                child: Text(
-                  'A desktop music player for your own library. Tag reading, artwork and playlists all stay on this device — nothing is uploaded anywhere.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.5,
-                    color: lark.contentSoft,
+                  PhoenixButton(
+                    label: 'Licences',
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    fontSize: 11.5,
+                    style: PhoenixButtonStyle.outline,
+                    onPressed: () => showLicensePage(
+                      context: context,
+                      applicationName: 'Phoenix Player for Windows',
+                      applicationVersion: kAppVersion,
+                      applicationIcon: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: PhoenixBird(size: 42),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 20),
-              actions,
-            ],
-          );
-        },
+                ],
+              );
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    brand,
+                    const SizedBox(height: 16),
+                    Text(
+                      'A desktop music player for your own library. Tag reading, artwork and playlists all stay on this device — nothing is uploaded anywhere.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.5,
+                        color: phoenix.contentSoft,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    actions,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  brand,
+                  const SizedBox(width: 26),
+                  Expanded(
+                    child: Text(
+                      'A desktop music player for your own library. Tag reading, artwork and playlists all stay on this device — nothing is uploaded anywhere.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.5,
+                        color: phoenix.contentSoft,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  actions,
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 18),
+          const _FollowDeveloperRow(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Developer's social links (Settings → About footer): GitHub,
+/// Telegram and Instagram icon tiles that open in the default
+/// browser. Tooltips carry the full handle/URL.
+class _FollowDeveloperRow extends StatelessWidget {
+  const _FollowDeveloperRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final phoenix = context.phoenix;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'FOLLOW THE DEVELOPER',
+          style: TextStyle(
+            fontSize: 9.5,
+            letterSpacing: 1.8,
+            fontWeight: FontWeight.w700,
+            color: phoenix.contentWeak,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _SocialTile(
+              icon: Icons.code_rounded,
+              tooltip: 'GitHub · github.com/mmdphoenixa',
+              color: phoenix.contentMain,
+              url: 'https://github.com/mmdphoenixa',
+            ),
+            _SocialTile(
+              icon: Icons.send_rounded,
+              tooltip: 'Telegram · t.me/mmd_phoenix_a',
+              color: const Color(0xFF37AEE2),
+              url: 'https://t.me/mmd_phoenix_a',
+            ),
+            _SocialTile(
+              icon: Icons.camera_alt_rounded,
+              tooltip: 'Instagram · instagram.com/mmd_phoenix_a',
+              color: const Color(0xFFE1306C),
+              url: 'https://www.instagram.com/mmd_phoenix_a/',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One social icon tile: rounded dark square, brand-tinted icon,
+/// opens [url] in the default browser on tap.
+class _SocialTile extends StatelessWidget {
+  const _SocialTile({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.url,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final phoenix = context.phoenix;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: () => unawaited(openExternalUrl(url)),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: phoenix.bgOverlay.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: phoenix.contentMain.withValues(alpha: 0.10),
+            ),
+          ),
+          child: Icon(icon, size: 20, color: color),
+        ),
       ),
     );
   }

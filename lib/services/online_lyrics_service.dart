@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
-import '../theme/lark_theme.dart';
+import '../theme/phoenix_theme.dart';
 
 /// One `.lrc` file found in the phoenix-lyrics repository.
 class OnlineLyricMatch {

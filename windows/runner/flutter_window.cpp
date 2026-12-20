@@ -100,6 +100,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == WM_ENTERSIZEMOVE) {
     in_sizing_loop_ = true;
     has_pending_size_ = false;
+    // Allow the first child resize of this drag immediately.
+    last_child_resize_ =
+        std::chrono::steady_clock::now() - std::chrono::milliseconds(1000);
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.
@@ -112,18 +115,26 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     }
   }
 
-  // Defer child resizes during interactive sizing loops: every
+  // Throttle child resizes during interactive sizing loops: every
   // WM_SIZE otherwise recreates the engine surface, and consecutive
   // drags escalate into multi-second hangs (the button-up message
   // queues behind the reallocations; GPU surface pressure builds per
-  // drag) and eventually engine crashes. The OS frame follows the
-  // cursor live regardless; the Flutter child keeps its last size
-  // during the drag and is resized exactly once with the final size
-  // when the drag ends (see WM_EXITSIZEMOVE below).
+  // drag) and eventually engine crashes. The child still follows the
+  // drag live — at most one resize per 80ms — and the final size is
+  // applied on WM_EXITSIZEMOVE below. (Fully deferring until drag end
+  // made content appear hidden/clipped mid-drag, since the OS frame
+  // shrank/grew around a stale-size surface.)
   if (message == WM_SIZE && in_sizing_loop_ && wparam != SIZE_MINIMIZED) {
-    pending_size_ = {LOWORD(lparam), HIWORD(lparam)};
-    has_pending_size_ = true;
-    return 0;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last_child_resize_ >= std::chrono::milliseconds(80)) {
+      last_child_resize_ = now;
+      has_pending_size_ = false;
+      // Fall through: the base handler resizes the child now.
+    } else {
+      pending_size_ = {LOWORD(lparam), HIWORD(lparam)};
+      has_pending_size_ = true;
+      return 0;
+    }
   }
   if (message == WM_EXITSIZEMOVE && in_sizing_loop_) {
     in_sizing_loop_ = false;

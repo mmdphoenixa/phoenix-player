@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
 import 'package:phoenix_player/services/settings_service.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _folder = r'C:\Music';
@@ -47,7 +47,7 @@ void main() {
   });
 
   test('playlists and likes are restored from persisted settings', () async {
-    final controller = LarkController(scanFn: fakeScan);
+    final controller = PhoenixController(scanFn: fakeScan);
     addTearDown(controller.dispose);
 
     await controller.addMusicFolder(_folder);
@@ -64,7 +64,7 @@ void main() {
   });
 
   test('like toggles and playlist edits are written to the store', () async {
-    final controller = LarkController(scanFn: fakeScan);
+    final controller = PhoenixController(scanFn: fakeScan);
     addTearDown(controller.dispose);
     await controller.addMusicFolder(_folder);
 
@@ -89,7 +89,7 @@ void main() {
     expect(trip.single.songIds, contains(_songPath));
 
     // A fresh controller (app restart) sees both.
-    final restarted = LarkController(scanFn: fakeScan);
+    final restarted = PhoenixController(scanFn: fakeScan);
     addTearDown(restarted.dispose);
     await restarted.addMusicFolder(_folder);
     expect(restarted.isLiked(other), isTrue);

@@ -5,8 +5,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../theme/lark_theme.dart';
-import '../state/lark_controller.dart';
+import '../theme/phoenix_theme.dart';
+import '../state/phoenix_controller.dart';
 
 /// Playback engine implementation (Dopamine's AudioPlayerFactory switch):
 /// legacy single player, gapless (next track preloaded), or crossfade
@@ -61,7 +61,7 @@ class SettingsService extends ChangeNotifier {
 
   // Defaults
   ThemeMode _themeMode = ThemeMode.dark;
-  LarkAccent _accent = LarkAccent.green;
+  PhoenixAccent _accent = PhoenixAccent.green;
   bool _autoScan = true;
   bool _crossfade = false;
   bool _normalizeVolume = true;
@@ -69,7 +69,7 @@ class SettingsService extends ChangeNotifier {
   double _volume = 0.72;
   bool _muted = false;
   bool _shuffle = false;
-  LarkRepeatMode _repeat = LarkRepeatMode.off;
+  PhoenixRepeatMode _repeat = PhoenixRepeatMode.off;
   bool _eqEnabled = true;
   bool _bassBoost = false;
   bool _virtualizer = true;
@@ -97,7 +97,7 @@ class SettingsService extends ChangeNotifier {
 
   // Getters
   ThemeMode get themeMode => _themeMode;
-  LarkAccent get accent => _accent;
+  PhoenixAccent get accent => _accent;
   bool get autoScan => _autoScan;
   bool get crossfade => _crossfade;
   bool get normalizeVolume => _normalizeVolume;
@@ -105,7 +105,7 @@ class SettingsService extends ChangeNotifier {
   double get volume => _volume;
   bool get muted => _muted;
   bool get shuffle => _shuffle;
-  LarkRepeatMode get repeat => _repeat;
+  PhoenixRepeatMode get repeat => _repeat;
   bool get eqEnabled => _eqEnabled;
   bool get bassBoost => _bassBoost;
   bool get virtualizer => _virtualizer;
@@ -150,7 +150,7 @@ class SettingsService extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
 
     _themeMode = ThemeMode.values[_prefs?.getInt(_kThemeMode) ?? 0];
-    _accent = LarkAccent.values[_prefs?.getInt(_kAccent) ?? 0];
+    _accent = PhoenixAccent.values[_prefs?.getInt(_kAccent) ?? 0];
     _autoScan = _prefs?.getBool(_kAutoScan) ?? true;
     _crossfade = _prefs?.getBool(_kCrossfade) ?? false;
     _normalizeVolume = _prefs?.getBool(_kNormalizeVolume) ?? true;
@@ -158,7 +158,7 @@ class SettingsService extends ChangeNotifier {
     _volume = _prefs?.getDouble(_kVolume) ?? 0.72;
     _muted = _prefs?.getBool(_kMuted) ?? false;
     _shuffle = _prefs?.getBool(_kShuffle) ?? false;
-    _repeat = LarkRepeatMode.values[_prefs?.getInt(_kRepeat) ?? 0];
+    _repeat = PhoenixRepeatMode.values[_prefs?.getInt(_kRepeat) ?? 0];
     _eqEnabled = _prefs?.getBool(_kEqEnabled) ?? true;
     _bassBoost = _prefs?.getBool(_kBassBoost) ?? false;
     _virtualizer = _prefs?.getBool(_kVirtualizer) ?? true;
@@ -215,7 +215,7 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setAccent(LarkAccent accent) async {
+  Future<void> setAccent(PhoenixAccent accent) async {
     if (_accent == accent) return;
     _accent = accent;
     await _prefs?.setInt(_kAccent, accent.index);
@@ -306,7 +306,7 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setRepeat(LarkRepeatMode value) async {
+  Future<void> setRepeat(PhoenixRepeatMode value) async {
     if (_repeat == value) return;
     _repeat = value;
     await _prefs?.setInt(_kRepeat, value.index);
@@ -553,7 +553,7 @@ class SettingsService extends ChangeNotifier {
   Future<void> reset() async {
     await _prefs?.clear();
     _themeMode = ThemeMode.dark;
-    _accent = LarkAccent.green;
+    _accent = PhoenixAccent.green;
     _autoScan = true;
     _crossfade = false;
     _normalizeVolume = true;
@@ -561,7 +561,7 @@ class SettingsService extends ChangeNotifier {
     _volume = 0.72;
     _muted = false;
     _shuffle = false;
-    _repeat = LarkRepeatMode.off;
+    _repeat = PhoenixRepeatMode.off;
     _eqEnabled = true;
     _bassBoost = false;
     _virtualizer = true;

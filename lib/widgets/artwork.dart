@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/library.dart';
 
-/// Renders Lark-style square cover art from an [ArtSpec]. Everything is painted
+/// Renders Phoenix-style square cover art from an [ArtSpec]. Everything is painted
 /// locally, so the library works offline and stays crisp at any size.
 ///
 /// Generated covers use a deliberately simple design — a two-tone gradient,

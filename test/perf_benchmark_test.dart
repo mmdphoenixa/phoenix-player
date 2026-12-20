@@ -7,7 +7,7 @@
 //
 // Methodology / caveats:
 // * 4000 fake ScannedSongs (200 artists x 10 albums x 2 tracks) are fed
-//   through a fake LibraryScanFn into a real LarkController via
+//   through a fake LibraryScanFn into a real PhoenixController via
 //   addMusicFolder, under a real temp folder (no audio files needed,
 //   same pattern as library_scan_test.dart / lyrics_panel_test.dart).
 // * Timings are Stopwatch wall-clock around pumpWidget/pump/drag calls in
@@ -35,8 +35,8 @@ import 'package:phoenix_player/main.dart';
 import 'package:phoenix_player/screens/home_screen.dart';
 import 'package:phoenix_player/screens/music_screen.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
-import 'package:phoenix_player/state/lark_controller.dart';
-import 'package:phoenix_player/theme/lark_theme.dart';
+import 'package:phoenix_player/state/phoenix_controller.dart';
+import 'package:phoenix_player/theme/phoenix_theme.dart';
 import 'package:phoenix_player/widgets/artwork.dart';
 
 const int kSongCount = 4000;
@@ -130,7 +130,7 @@ List<ScannedSong> buildScannedSongs(String folder, int count) {
 }
 
 typedef _Setup = ({
-  LarkController controller,
+  PhoenixController controller,
   Directory dir,
   Duration scanTime,
 });
@@ -139,9 +139,9 @@ typedef _Setup = ({
 /// lyrics_panel_test.dart. Also times the scan/sort/queue-sync itself.
 Future<_Setup> _setUp(WidgetTester tester) async {
   final result = await tester.runAsync(() async {
-    final dir = await Directory.systemTemp.createTemp('lark_perf_bench_');
+    final dir = await Directory.systemTemp.createTemp('phoenix_perf_bench_');
     final fake = FakeScanner(buildScannedSongs(dir.path, kSongCount));
-    final controller = LarkController(scanFn: fake.call);
+    final controller = PhoenixController(scanFn: fake.call);
     final sw = Stopwatch()..start();
     await controller.addMusicFolder(dir.path);
     sw.stop();
@@ -158,7 +158,7 @@ Future<_Setup> _setUp(WidgetTester tester) async {
 
 Future<void> _cleanup(
   WidgetTester tester,
-  LarkController controller,
+  PhoenixController controller,
   Directory dir,
 ) async {
   try {
@@ -183,9 +183,9 @@ Future<void> _cleanup(
   });
 }
 
-ThemeData _theme() => buildLarkTheme(
-  LarkPalette.resolve(LarkAccent.green, Brightness.dark),
-  LarkAccent.green,
+ThemeData _theme() => buildPhoenixTheme(
+  PhoenixPalette.resolve(PhoenixAccent.green, Brightness.dark),
+  PhoenixAccent.green,
 );
 
 /// Untimed: pumps MusicScreen and HomeScreen once with a tiny library so
@@ -194,9 +194,11 @@ ThemeData _theme() => buildLarkTheme(
 /// the big controller used later, are still cold).
 Future<void> _warmUpWidgets(WidgetTester tester, ThemeData theme) async {
   final setup = await tester.runAsync(() async {
-    final dir = await Directory.systemTemp.createTemp('lark_perf_warmwidget_');
+    final dir = await Directory.systemTemp.createTemp(
+      'phoenix_perf_warmwidget_',
+    );
     final fake = FakeScanner(buildScannedSongs(dir.path, 36));
-    final controller = LarkController(scanFn: fake.call);
+    final controller = PhoenixController(scanFn: fake.call);
     await controller.addMusicFolder(dir.path);
     return (controller: controller, dir: dir);
   });
@@ -275,11 +277,11 @@ void _setDesktopSize(WidgetTester tester) {
 /// timings below (data caches of the real controller stay cold).
 Future<void> _warmUpJit() async {
   Directory? dir;
-  LarkController? controller;
+  PhoenixController? controller;
   try {
-    dir = await Directory.systemTemp.createTemp('lark_perf_warmup_');
+    dir = await Directory.systemTemp.createTemp('phoenix_perf_warmup_');
     final songs = buildScannedSongs(dir.path, 24);
-    controller = LarkController(scanFn: (_) async => songs);
+    controller = PhoenixController(scanFn: (_) async => songs);
     await controller.addMusicFolder(dir.path);
     controller.allAlbums;
     controller.allArtists;
@@ -313,12 +315,12 @@ void main() {
   // -------------------------------------------------------------------------
   test('PERF raw derived collections and sorts (no widgets)', () async {
     Directory? dir;
-    LarkController? controller;
+    PhoenixController? controller;
     try {
       await _warmUpJit();
-      dir = await Directory.systemTemp.createTemp('lark_perf_raw_');
+      dir = await Directory.systemTemp.createTemp('phoenix_perf_raw_');
       final fake = FakeScanner(buildScannedSongs(dir.path, kSongCount));
-      controller = LarkController(scanFn: fake.call);
+      controller = PhoenixController(scanFn: fake.call);
 
       final swScan = Stopwatch()..start();
       await controller.addMusicFolder(dir.path);
@@ -642,12 +644,12 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Window resize: repeated view-size changes against the full LarkShell
+  // Window resize: repeated view-size changes against the full PhoenixShell
   // (sidebar + title bar + IndexedStack screens + mini player). Each step
   // = size change + pump + pump(16ms); wall time ≈ the Dart-side frame
   // cost the resizing user feels (GPU surface resize is not modeled).
   // -------------------------------------------------------------------------
-  testWidgets('PERF LarkShell resize frames', (tester) async {
+  testWidgets('PERF PhoenixShell resize frames', (tester) async {
     _setDesktopSize(tester);
     final setup = await _setUp(tester);
     final controller = setup.controller;
@@ -661,15 +663,17 @@ void main() {
     );
     await tester.pump();
     await tester.runAsync(() async {
-      final dir = await Directory.systemTemp.createTemp('lark_perf_shellwarm_');
-      final tiny = LarkController(
+      final dir = await Directory.systemTemp.createTemp(
+        'phoenix_perf_shellwarm_',
+      );
+      final tiny = PhoenixController(
         scanFn: (_) async => buildScannedSongs(dir.path, 24),
       );
       await tiny.addMusicFolder(dir.path);
       await tester.pumpWidget(
         MaterialApp(
           theme: theme,
-          home: LarkShell(controller: tiny),
+          home: PhoenixShell(controller: tiny),
         ),
       );
       await tester.pump();
@@ -687,7 +691,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: theme,
-          home: LarkShell(controller: controller),
+          home: PhoenixShell(controller: controller),
         ),
       );
       await tester.pump();
@@ -716,7 +720,7 @@ void main() {
         homeTimes.add(sw.elapsed);
       }
       print(
-        '[PERF] LarkShell resize (Home) avg=${_ms(_avg(homeTimes))} '
+        '[PERF] PhoenixShell resize (Home) avg=${_ms(_avg(homeTimes))} '
         'max=${_ms(_max(homeTimes))} samples=[${homeTimes.map(_ms).join(', ')}]',
       );
 
@@ -734,7 +738,7 @@ void main() {
         musicTimes.add(sw.elapsed);
       }
       print(
-        '[PERF] LarkShell resize (Music) avg=${_ms(_avg(musicTimes))} '
+        '[PERF] PhoenixShell resize (Music) avg=${_ms(_avg(musicTimes))} '
         'max=${_ms(_max(musicTimes))} samples=[${musicTimes.map(_ms).join(', ')}]',
       );
       expect(tester.takeException(), isNull);
