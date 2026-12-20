@@ -103,17 +103,47 @@ class LibraryScanner {
     });
   }
 
+  static String? _lastWrittenDiskCacheJson;
+
   static Future<void> _saveDiskCache() async {
     final path = _diskCachePath;
     final cache = _diskCache;
     if (path == null || cache == null) return;
     try {
+      // Encode off the UI isolate: a large library's JSON can take
+      // tens of ms, and this runs right after scans.
+      String encoded;
+      try {
+        encoded = await compute(_encodeDiskCacheJson, cache);
+      } catch (_) {
+        encoded = jsonEncode(cache);
+      }
+      // Skip the write entirely when nothing changed (rescans of an
+      // untouched library re-encode to the identical payload).
+      if (encoded == _lastWrittenDiskCacheJson) return;
+      _lastWrittenDiskCacheJson = encoded;
       final file = File(path);
       await file.parent.create(recursive: true);
-      await file.writeAsString(jsonEncode(cache), flush: true);
+      await file.writeAsString(encoded, flush: true);
     } catch (_) {
       // Cache persistence is best-effort only.
     }
+  }
+
+  /// Drops cached metadata (memory + disk) for tracks under [folder].
+  /// Called when a folder is removed so stale entries for deleted
+  /// files don't linger until the next full scan prunes them.
+  static void pruneFolderCache(String folder) {
+    final prefix = folder.toLowerCase().replaceAll('/', r'\');
+    final scoped = prefix.endsWith(r'\') ? prefix : '$prefix\\';
+    bool under(String p) =>
+        p.toLowerCase().replaceAll('/', r'\').startsWith(scoped);
+    _metadataCache.removeWhere((path, _) => under(path));
+    final disk = _diskCache;
+    if (disk == null) return;
+    final before = disk.length;
+    disk.removeWhere((path, _) => under(path));
+    if (disk.length != before) _scheduleDiskCacheSave();
   }
 
   static ScannedSong? _songFromDiskEntry(String path, Map<String, dynamic> e) {
@@ -600,6 +630,11 @@ class LibraryScanner {
     return allSongs.where((song) => seen.add(song.filePath)).toList();
   }
 }
+
+/// Top-level JSON encode for the disk metadata cache, run via compute()
+/// so encoding a large library never hitches the UI isolate.
+String _encodeDiskCacheJson(Map<String, Map<String, dynamic>> cache) =>
+    jsonEncode(cache);
 
 /// Top-level JSON decode for the disk metadata cache, run via compute()
 /// so a multi-megabyte cache file cannot hitch the UI thread on startup.

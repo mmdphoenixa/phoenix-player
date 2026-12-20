@@ -1642,6 +1642,7 @@ class LarkController extends ChangeNotifier {
 
   Future<void> removeMusicFolder(String path) async {
     await SettingsService.instance.removeMusicFolder(path);
+    LibraryScanner.pruneFolderCache(path);
     _localSongs = [
       for (final song in _localSongs)
         if (song.filePath == null || !_isPathUnderFolder(song.filePath!, path))

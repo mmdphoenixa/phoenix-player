@@ -193,37 +193,11 @@ class _MiniPlayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        splashFactory: NoSplash.splashFactory,
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        customBorder: const CircleBorder(),
-        onTap: controller.togglePlay,
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [lark.brandContent, lark.brandMain],
-            ),
-          ),
-          child: Icon(
-            controller.isPlaying
-                ? Icons.pause_rounded
-                : Icons.play_arrow_rounded,
-            size: 20,
-            color: lark.isDark ? lark.bgMain : Colors.white,
-          ),
-        ),
-      ),
+    return PlayPauseButton(
+      isPlaying: controller.isPlaying,
+      onPressed: controller.togglePlay,
+      size: 36,
+      iconSize: 20,
     );
   }
 }

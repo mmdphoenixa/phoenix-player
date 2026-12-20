@@ -1111,33 +1111,10 @@ class _BigPlayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lark = context.lark;
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: controller.togglePlay,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [lark.brandContent, lark.brandMain],
-            ),
-          ),
-          child: Icon(
-            controller.isPlaying
-                ? Icons.pause_rounded
-                : Icons.play_arrow_rounded,
-            size: size * 0.55,
-            color: lark.isDark ? lark.bgMain : Colors.white,
-          ),
-        ),
-      ),
+    return PlayPauseButton(
+      isPlaying: controller.isPlaying,
+      onPressed: controller.togglePlay,
+      size: size,
     );
   }
 }

@@ -870,6 +870,103 @@ class _ControlledScrollbarState extends State<ControlledScrollbar> {
   }
 }
 
+/// Circular play/pause transport button with polished pointer
+/// feedback: pointer cursor, gentle grow + brand glow on hover, and a
+/// press-down dip. Used by the mini, compact and full transport bars.
+class PlayPauseButton extends StatefulWidget {
+  const PlayPauseButton({
+    super.key,
+    required this.isPlaying,
+    required this.onPressed,
+    this.size = 40,
+    this.iconSize,
+  });
+
+  final bool isPlaying;
+  final VoidCallback? onPressed;
+  final double size;
+  final double? iconSize;
+
+  @override
+  State<PlayPauseButton> createState() => _PlayPauseButtonState();
+}
+
+class _PlayPauseButtonState extends State<PlayPauseButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final lark = context.lark;
+    final enabled = widget.onPressed != null;
+    final scale = !enabled
+        ? 1.0
+        : _pressed
+        ? 0.94
+        : _hovered
+        ? 1.07
+        : 1.0;
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: Listener(
+        onPointerDown: enabled ? (_) => setState(() => _pressed = true) : null,
+        onPointerUp: (_) => setState(() => _pressed = false),
+        onPointerCancel: (_) => setState(() => _pressed = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onPressed,
+          child: SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: AnimatedScale(
+              scale: scale,
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOutCubic,
+              // NOTE: no width/height on the AnimatedContainer — it
+              // animates constraints from null on first build, which
+              // transiently changes layout size (overflow in tight
+              // columns). The SizedBox above fixes the layout size;
+              // only the decoration (glow shadow) animates here.
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [lark.brandContent, lark.brandMain],
+                  ),
+                  boxShadow: _hovered && enabled
+                      ? [
+                          BoxShadow(
+                            color: lark.brandContent.withValues(alpha: 0.45),
+                            blurRadius: 14,
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: Icon(
+                  widget.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                  size: widget.iconSize ?? widget.size * 0.55,
+                  color: lark.isDark ? lark.bgMain : Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,

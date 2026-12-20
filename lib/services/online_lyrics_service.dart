@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../theme/lark_theme.dart';
 
 /// One `.lrc` file found in the phoenix-lyrics repository.
@@ -36,6 +38,25 @@ class OnlineLyricsService {
       .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
       .trim();
 
+  static final _lyricExtension = RegExp(r'\.(lrc|lrk)$', caseSensitive: false);
+
+  static List<String> _tokensOf(String value) =>
+      _normalize(value).split(' ').where((t) => t.isNotEmpty).toList();
+
+  /// Whether [path]'s file name contains every meaningful word from
+  /// [title]/[artist] (case/punctuation-insensitive). Both `.lrc` and
+  /// `.lrk` files are accepted (some lyric sources ship `.lrk`).
+  @visibleForTesting
+  static bool matchesQuery(String path, String title, String artist) {
+    final lower = path.toLowerCase();
+    if (!lower.endsWith('.lrc') && !lower.endsWith('.lrk')) return false;
+    final fileName = path.split('/').last;
+    final norm = _normalize(fileName.replaceAll(_lyricExtension, ''));
+    final query = {..._tokensOf(artist), ..._tokensOf(title)};
+    if (query.isEmpty) return false;
+    return query.every(norm.contains);
+  }
+
   /// Finds `.lrc` files whose names contain every meaningful word from
   /// [title] and [artist]. Throws on network/HTTP errors.
   static Future<List<OnlineLyricMatch>> search({
@@ -54,23 +75,18 @@ class OnlineLyricsService {
       final json = jsonDecode(body) as Map<String, dynamic>;
       final tree = (json['tree'] as List?) ?? const [];
 
-      List<String> tokensOf(String s) =>
-          _normalize(s).split(' ').where((t) => t.isNotEmpty).toList();
-      final artistTokens = tokensOf(artist);
-      final titleTokens = tokensOf(title);
-      final queryTokens = {...artistTokens, ...titleTokens}.toList();
-      if (queryTokens.isEmpty) return const [];
+      final artistTokens = _tokensOf(artist);
+      final titleTokens = _tokensOf(title);
+      if (artistTokens.isEmpty && titleTokens.isEmpty) return const [];
 
       final scored = <(int, OnlineLyricMatch)>[];
       for (final entry in tree) {
         final map = entry as Map;
         final path = (map['path'] as String?) ?? '';
-        if (!path.toLowerCase().endsWith('.lrc')) continue;
-        final fileName = path.split('/').last;
+        if (!matchesQuery(path, title, artist)) continue;
         final norm = _normalize(
-          fileName.replaceAll(RegExp(r'\.lrc$', caseSensitive: false), ''),
+          path.split('/').last.replaceAll(_lyricExtension, ''),
         );
-        if (!queryTokens.every(norm.contains)) continue;
         var score = 0;
         if (artistTokens.isNotEmpty && artistTokens.every(norm.contains)) {
           score += 2;

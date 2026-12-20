@@ -466,7 +466,9 @@ class _SmartCard extends StatelessWidget {
                                 splashFactory: NoSplash.splashFactory,
                                 splashColor: Colors.transparent,
                                 highlightColor: Colors.transparent,
-                                hoverColor: Colors.transparent,
+                                hoverColor: lark.brandContent.withValues(
+                                  alpha: 0.14,
+                                ),
                                 customBorder: const CircleBorder(),
                                 onTap: () => controller.playPlaylist(playlist),
                                 child: Container(

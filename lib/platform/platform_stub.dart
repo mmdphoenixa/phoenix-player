@@ -2,6 +2,8 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+bool tryAcquireSingleInstance() => true;
+
 Future<void> initWindowManager({
   ui.Size size = const ui.Size(1280, 720),
   ui.Size minimumSize = const ui.Size(900, 560),

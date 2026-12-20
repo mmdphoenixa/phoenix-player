@@ -28,6 +28,15 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Deferred child resizing during interactive window drags: engine
+  // surface reallocations on every WM_SIZE of a drag are the dominant
+  // resize cost (and escalate into hangs/crashes on consecutive
+  // drags), so during a sizing loop the child keeps its size and is
+  // resized once with the final size when the drag ends.
+  bool in_sizing_loop_ = false;
+  bool has_pending_size_ = false;
+  SIZE pending_size_{0, 0};
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

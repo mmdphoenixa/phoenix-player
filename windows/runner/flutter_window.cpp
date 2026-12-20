@@ -71,11 +71,35 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // the whole window rect. Edge resizing is provided by invisible Dart
   // handles along the window edges (window_manager.startResizing),
   // since the Flutter child view covers the borders and native
-  // WM_NCHITTEST resizing is unreachable there. Maximized windows keep
-  // the plugin's handling (there the client area must track the
-  // monitor work area).
+  // WM_NCHITTEST resizing is unreachable there.
+  //
+  // Guard: never intercept while a maximize transition is in flight.
+  // IsZoomed lags the transition, so a proposed rect at least monitor-
+  // sized means "becoming maximized" — returning 0 there corrupts the
+  // client calculation mid-transition (window stuck/hung in the sizing
+  // loop). Those messages keep the plugin's maximized handling.
   if (message == WM_NCCALCSIZE && wparam && !IsZoomed(hwnd)) {
-    return 0;
+    auto* sz = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
+    HMONITOR monitor = MonitorFromRect(&sz->rgrc[0], MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info{sizeof(info)};
+    if (monitor && GetMonitorInfoW(monitor, &info)) {
+      const long monitor_w = info.rcMonitor.right - info.rcMonitor.left;
+      const long monitor_h = info.rcMonitor.bottom - info.rcMonitor.top;
+      const long proposed_w = sz->rgrc[0].right - sz->rgrc[0].left;
+      const long proposed_h = sz->rgrc[0].bottom - sz->rgrc[0].top;
+      if (proposed_w >= monitor_w || proposed_h >= monitor_h) {
+        // Maximize-size proposed rect: delegate to the plugin.
+      } else {
+        return 0;
+      }
+    } else {
+      return 0;
+    }
+  }
+
+  if (message == WM_ENTERSIZEMOVE) {
+    in_sizing_loop_ = true;
+    has_pending_size_ = false;
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.
@@ -85,6 +109,36 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                                                       lparam);
     if (result) {
       return *result;
+    }
+  }
+
+  // Defer child resizes during interactive sizing loops: every
+  // WM_SIZE otherwise recreates the engine surface, and consecutive
+  // drags escalate into multi-second hangs (the button-up message
+  // queues behind the reallocations; GPU surface pressure builds per
+  // drag) and eventually engine crashes. The OS frame follows the
+  // cursor live regardless; the Flutter child keeps its last size
+  // during the drag and is resized exactly once with the final size
+  // when the drag ends (see WM_EXITSIZEMOVE below).
+  if (message == WM_SIZE && in_sizing_loop_ && wparam != SIZE_MINIMIZED) {
+    pending_size_ = {LOWORD(lparam), HIWORD(lparam)};
+    has_pending_size_ = true;
+    return 0;
+  }
+  if (message == WM_EXITSIZEMOVE && in_sizing_loop_) {
+    in_sizing_loop_ = false;
+    if (flutter_controller_ && flutter_controller_->view()) {
+      HWND child = flutter_controller_->view()->GetNativeWindow();
+      if (child) {
+        if (has_pending_size_) {
+          has_pending_size_ = false;
+          MoveWindow(child, 0, 0, pending_size_.cx, pending_size_.cy, TRUE);
+        }
+        // Restore keyboard focus to the Flutter view after the modal
+        // sizing loop (without it, keyboard input can silently stop
+        // reaching the engine until the next click).
+        SetFocus(child);
+      }
     }
   }
 

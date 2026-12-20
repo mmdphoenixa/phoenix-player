@@ -191,10 +191,17 @@ class _SongRowState extends State<SongRow> {
                                       color: Colors.white,
                                       size: 17,
                                     )
-                                  : Icon(
-                                      Icons.play_arrow_rounded,
-                                      color: Colors.white,
-                                      size: artSize * 0.55,
+                                  : AnimatedScale(
+                                      scale: _hovered ? 1.15 : 1.0,
+                                      duration: const Duration(
+                                        milliseconds: 140,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      child: Icon(
+                                        Icons.play_arrow_rounded,
+                                        color: Colors.white,
+                                        size: artSize * 0.55,
+                                      ),
                                     ),
                             ),
                           ),
@@ -741,104 +748,114 @@ class _AlbumTileState extends State<AlbumTile> {
                   songs: widget.album.songs,
                 ),
               ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                height: widget.size,
-                width: widget.size,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Artwork(
-                      spec: widget.album.art,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    Positioned(
-                      top: 10,
-                      left: 10,
-                      // Mounted only for the playing album (no opacity layer).
-                      child: !isPlaying
-                          ? const SizedBox.shrink()
-                          : Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.55),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  EqBars(
-                                    playing: _isPlaying,
-                                    color: Colors.white,
-                                    size: 10,
-                                    strokeWidth: 1.8,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Text(
-                                    'PLAYING',
-                                    style: TextStyle(
-                                      fontSize: 7.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.7,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: widget.size,
+                  width: widget.size,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Artwork(
+                        spec: widget.album.art,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        // Mounted only for the playing album (no opacity layer).
+                        child: !isPlaying
+                            ? const SizedBox.shrink()
+                            : Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    EqBars(
+                                      playing: _isPlaying,
                                       color: Colors.white,
+                                      size: 10,
+                                      strokeWidth: 1.8,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 4),
+                                    const Text(
+                                      'PLAYING',
+                                      style: TextStyle(
+                                        fontSize: 7.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.7,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                      ),
+                      if (_hovered)
+                        Positioned(
+                          right: 10,
+                          bottom: 10,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0.75, end: 1.0),
+                            duration: const Duration(milliseconds: 150),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, scale, child) =>
+                                Transform.scale(scale: scale, child: child),
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: lark.brandMain,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isPlaying && _isPlaying
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: lark.isDark ? lark.bgMain : Colors.white,
+                                size: 22,
                               ),
                             ),
-                    ),
-                    if (_hovered)
-                      Positioned(
-                        right: 10,
-                        bottom: 10,
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: lark.brandMain,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            isPlaying && _isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            color: lark.isDark ? lark.bgMain : Colors.white,
-                            size: 22,
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 11),
-              Text(
-                widget.album.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: lark.contentMain,
-                ),
-              ),
-              if (widget.showArtist) const SizedBox(height: 2),
-              if (widget.showArtist)
+                const SizedBox(height: 11),
                 Text(
-                  widget.album.artist,
+                  widget.album.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: lark.contentSoft),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: lark.contentMain,
+                  ),
                 ),
-            ],
+                if (widget.showArtist) const SizedBox(height: 2),
+                if (widget.showArtist)
+                  Text(
+                    widget.album.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: lark.contentSoft),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

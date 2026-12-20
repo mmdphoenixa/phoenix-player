@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,12 @@ void main() => CrashHandler.runGuarded(_main);
 
 Future<void> _main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Single instance: a second launch brings the running window to the
+  // front and exits instead of opening another player. exit() (not
+  // return) because the runner window/engine outlives a bare return
+  // from main and would linger as a zombie process.
+  if (!tryAcquireSingleInstance()) exit(0);
 
   // Install crash recording handlers first (logging only — the app
   // never auto-restarts and spawns no helper processes).
@@ -380,18 +387,50 @@ class _LarkShellState extends State<LarkShell> {
   LarkController get controller => widget.controller;
 
   @override
+  void initState() {
+    super.initState();
+    // Global keyboard handling: shortcuts keep working even when focus
+    // is lost (after dialogs close or window drags), instead of dying
+    // silently until the next click. The focus-node callback below
+    // remains as the bubbling path; the global handler runs first and
+    // stops dispatch when it handles the key, so nothing fires twice.
+    HardwareKeyboard.instance.addHandler(_globalKeyHandler);
+  }
+
+  @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_globalKeyHandler);
     _focusNode.dispose();
     super.dispose();
   }
 
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+  bool _globalKeyHandler(KeyEvent event) =>
+      _handleShortcut(event) == KeyEventResult.handled;
+
+  KeyEventResult _handleShortcut(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
     final ctrl = HardwareKeyboard.instance.isControlPressed;
     final repeat = event is KeyRepeatEvent;
+
+    // While typing in a text field, only global keys (Escape, media
+    // keys, Ctrl chords) reach the shortcuts; the rest belong to the
+    // editor. This mirrors focus-bubbling behavior for the global
+    // HardwareKeyboard handler above.
+    final editing =
+        FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+    if (editing && !ctrl && key != LogicalKeyboardKey.escape) {
+      final isMediaKey =
+          key == LogicalKeyboardKey.mediaPlayPause ||
+          key == LogicalKeyboardKey.mediaTrackNext ||
+          key == LogicalKeyboardKey.mediaTrackPrevious ||
+          key == LogicalKeyboardKey.f7 ||
+          key == LogicalKeyboardKey.f8 ||
+          key == LogicalKeyboardKey.f9;
+      if (!isMediaKey) return KeyEventResult.ignored;
+    }
 
     if (ctrl) {
       if (key == LogicalKeyboardKey.keyF) {
@@ -716,7 +755,6 @@ class _LarkShellState extends State<LarkShell> {
       return Focus(
         focusNode: _focusNode,
         autofocus: true,
-        onKeyEvent: _onKey,
         child: Scaffold(
           backgroundColor: lark.bgMain,
           body: CompactPlayer(
@@ -730,7 +768,6 @@ class _LarkShellState extends State<LarkShell> {
     return Focus(
       focusNode: _focusNode,
       autofocus: true,
-      onKeyEvent: _onKey,
       child: Scaffold(
         backgroundColor: lark.bgMain,
         body: LayoutBuilder(

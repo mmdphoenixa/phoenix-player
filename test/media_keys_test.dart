@@ -93,11 +93,12 @@ void main() {
     // Flush any pending engine retry timers (the 150ms load retry in
     // AudioService) and settle into a paused state so no fake timers
     // remain pending at test end — otherwise the harness flakes
-    // depending on microtask timing.
-    await tester.pump(const Duration(milliseconds: 500));
+    // depending on microtask timing. Two 1s flushes cover a fallback
+    // timer created late by an in-flight playSong future.
+    await tester.pump(const Duration(seconds: 1));
     if (controller.isPlaying) {
       await tester.sendKeyEvent(LogicalKeyboardKey.f7);
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(seconds: 1));
     }
 
     await tester.pumpWidget(const SizedBox.shrink());

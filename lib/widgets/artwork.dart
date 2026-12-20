@@ -252,16 +252,16 @@ class _ArtworkPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final rnd = math.Random(spec.seed);
 
-    // Two-tone diagonal gradient base.
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [at(0), at(1)],
-        ).createShader(rect),
-    );
+    // Flat two-tone diagonal split (solid fills only — no shaders, so
+    // rasterization stays cheap at every display size).
+    canvas.drawRect(rect, Paint()..color = at(0));
+    final split = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, h * 0.55)
+      ..lineTo(0, h * 0.25)
+      ..close();
+    canvas.drawPath(split, Paint()..color = at(1));
 
     // One large flat disc with a ring; placement varies by seed.
     final center = Offset(

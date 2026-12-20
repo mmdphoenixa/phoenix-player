@@ -1,9 +1,115 @@
 // Windows platform implementation
 import 'dart:async';
+import 'dart:ffi' as ffi;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
+
+/// Single-instance guard: acquires a named system mutex. Returns
+/// false when another Phoenix Player instance already owns it (that
+/// instance is brought to the foreground instead). Fail-open (true)
+/// if anything goes wrong with the FFI calls.
+bool tryAcquireSingleInstance() {
+  try {
+    final kernel32 = ffi.DynamicLibrary.open('kernel32.dll');
+    final msvcrt = ffi.DynamicLibrary.open('msvcrt.dll');
+    final malloc = msvcrt
+        .lookupFunction<
+          ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
+          ffi.Pointer<ffi.Void> Function(int)
+        >('malloc');
+    final free = msvcrt
+        .lookupFunction<
+          ffi.Void Function(ffi.Pointer<ffi.Void>),
+          void Function(ffi.Pointer<ffi.Void>)
+        >('free');
+    final createMutexW = kernel32
+        .lookupFunction<
+          ffi.Pointer<ffi.Void> Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Int32,
+            ffi.Pointer<ffi.Uint16>,
+          ),
+          ffi.Pointer<ffi.Void> Function(
+            ffi.Pointer<ffi.Void>,
+            int,
+            ffi.Pointer<ffi.Uint16>,
+          )
+        >('CreateMutexW');
+    final getLastError = kernel32
+        .lookupFunction<ffi.Uint32 Function(), int Function()>('GetLastError');
+
+    ffi.Pointer<ffi.Uint16> utf16(String s) {
+      final ptr = malloc((s.length + 1) * 2).cast<ffi.Uint16>();
+      for (var i = 0; i < s.length; i++) {
+        ptr[i] = s.codeUnitAt(i);
+      }
+      ptr[s.length] = 0;
+      return ptr;
+    }
+
+    // Local\ namespace: Global\ requires a privilege standard users
+    // don't have (creation fails and every instance would proceed).
+    final namePtr = utf16(r'Local\PhoenixPlayerSingleInstance');
+    try {
+      // The handle is intentionally leaked: the OS releases the mutex
+      // when this process exits.
+      createMutexW(ffi.nullptr, 0, namePtr);
+      if (getLastError() != 183) {
+        return true; // ERROR_ALREADY_EXISTS = 183
+      }
+    } finally {
+      free(namePtr.cast());
+    }
+
+    // Already running: bring the existing window forward. (Window
+    // functions live in user32.dll, not kernel32 — looking them up on
+    // the wrong DLL throws and the fail-open catch would let a second
+    // instance run.)
+    final user32 = ffi.DynamicLibrary.open('user32.dll');
+    final findWindowW = user32
+        .lookupFunction<
+          ffi.Pointer<ffi.Void> Function(
+            ffi.Pointer<ffi.Uint16>,
+            ffi.Pointer<ffi.Uint16>,
+          ),
+          ffi.Pointer<ffi.Void> Function(
+            ffi.Pointer<ffi.Uint16>,
+            ffi.Pointer<ffi.Uint16>,
+          )
+        >('FindWindowW');
+    final isIconic = user32
+        .lookupFunction<
+          ffi.Bool Function(ffi.Pointer<ffi.Void>),
+          bool Function(ffi.Pointer<ffi.Void>)
+        >('IsIconic');
+    final showWindow = user32
+        .lookupFunction<
+          ffi.Bool Function(ffi.Pointer<ffi.Void>, ffi.Int32),
+          bool Function(ffi.Pointer<ffi.Void>, int)
+        >('ShowWindow');
+    final setForegroundWindow = user32
+        .lookupFunction<
+          ffi.Bool Function(ffi.Pointer<ffi.Void>),
+          bool Function(ffi.Pointer<ffi.Void>)
+        >('SetForegroundWindow');
+
+    final titlePtr = utf16('Phoenix Player');
+    try {
+      final hwnd = findWindowW(ffi.nullptr, titlePtr);
+      if (hwnd != ffi.nullptr) {
+        if (isIconic(hwnd)) showWindow(hwnd, 9); // SW_RESTORE
+        setForegroundWindow(hwnd);
+      }
+    } finally {
+      free(titlePtr.cast());
+    }
+    return false;
+  } catch (_) {
+    return true;
+  }
+}
 
 Future<void> initWindowManager({
   ui.Size size = const ui.Size(1280, 720),
