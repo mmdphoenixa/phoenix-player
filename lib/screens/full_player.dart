@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -7,6 +8,7 @@ import 'package:silky_scroll/silky_scroll.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/library.dart';
+import '../platform/platform.dart';
 import '../services/lyrics_file_loader.dart';
 import '../services/lyrics_service.dart';
 import '../services/online_lyrics_service.dart';
@@ -231,6 +233,9 @@ class _AmbientStage extends StatelessWidget {
   Widget build(BuildContext context) {
     final phoenix = context.phoenix;
     final mode = controller.playerBackgroundMode;
+    // Performance mode: solid tint only — no gradient stack, glows or
+    // scrim to repaint (see the early return below).
+    final perf = controller.performanceMode;
     final presetIndex = controller.backgroundGradientPreset.clamp(
       0,
       backgroundGradientPresets.length - 1,
@@ -248,7 +253,7 @@ class _AmbientStage extends StatelessWidget {
         : colors[i.clamp(0, colors.length - 1)];
 
     final BoxDecoration decoration;
-    if (mode == PlayerBackgroundMode.solid) {
+    if (perf || mode == PlayerBackgroundMode.solid) {
       decoration = BoxDecoration(
         color: Color.alphaBlend(
           colorAt(0).withValues(alpha: phoenix.isDark ? 0.38 : 0.20),
@@ -309,6 +314,8 @@ class _AmbientStage extends StatelessWidget {
         ),
       );
     }
+
+    if (perf) return Container(decoration: decoration);
 
     return Container(
       decoration: decoration,
@@ -414,44 +421,59 @@ class _PlayerTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'PLAYING FROM',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 8.5,
-                    letterSpacing: 1.7,
-                    fontWeight: FontWeight.w700,
-                    color: phoenix.contentWeak,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.graphic_eq_rounded,
-                      size: 12,
-                      color: phoenix.brandContent,
+            // The full player covers the custom title bar, so this
+            // middle stretch of the top bar is the window-drag handle
+            // (buttons stay tappable; double-tap toggles maximize,
+            // mirroring the title bar's drag area).
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onPanStart: (_) => unawaited(startWindowDrag()),
+              onDoubleTap: () async {
+                if (await isWindowMaximized()) {
+                  await unmaximizeWindow();
+                } else {
+                  await maximizeWindow();
+                }
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'PLAYING FROM',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 8.5,
+                      letterSpacing: 1.7,
+                      fontWeight: FontWeight.w700,
+                      color: phoenix.contentWeak,
                     ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        current?.album ?? 'Nothing playing',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: phoenix.contentMain,
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.graphic_eq_rounded,
+                        size: 12,
+                        color: phoenix.brandContent,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          current?.album ?? 'Nothing playing',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: phoenix.contentMain,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           if (controller.sleepActive)
@@ -653,6 +675,7 @@ class _PlayerStage extends StatelessWidget {
                           children: [
                             MarqueeText(
                               text: song.title,
+                              animate: !controller.performanceMode,
                               style: context.texts.displayMedium?.copyWith(
                                 fontSize: ultraCompact
                                     ? 20
@@ -669,6 +692,7 @@ class _PlayerStage extends StatelessWidget {
                               text:
                                   controller.playbackError ??
                                   '${song.artist}  ·  ${song.album}  ·  ${song.duration.inMinutes} min',
+                              animate: !controller.performanceMode,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: controller.playbackError != null
@@ -764,7 +788,8 @@ class _CoverCarousel extends StatelessWidget {
           final centerLeft = (width - coverSize) / 2;
           // Side covers (and the waveform pill) crowd a small stage; hide
           // them below the sizes where they read well.
-          final showSides = width >= 700 && coverSize >= 150;
+          final showSides =
+              !controller.performanceMode && width >= 700 && coverSize >= 150;
           return Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
@@ -1371,7 +1396,16 @@ class _LyricsPanelState extends State<_LyricsPanel> {
   final _scrollController = ScrollController();
 
   LyricsData? _data;
-  List<GlobalKey> _keys = const [];
+
+  /// Cached row widgets keyed by line index. An entry is reused while
+  /// its (state, dark, synced, brand) key is unchanged, so an
+  /// active-line change rebuilds only the newly-active and
+  /// newly-passed rows instead of the whole visible list.
+  final Map<int, ((int, bool, bool, Color), Widget)> _rowCache = {};
+
+  /// Monotonic token invalidating stale scroll-settle corrections.
+  int _scrollToken = 0;
+
   bool _loading = true;
   int _active = -1;
   bool _following = true;
@@ -1425,6 +1459,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     final song = widget.controller.current;
     if (song == null) {
       _requestedSongId = null;
+      _rowCache.clear();
       setState(() {
         _loading = false;
         _data = null;
@@ -1434,12 +1469,12 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     }
     final generation = ++_loadGeneration;
     _requestedSongId = song.id;
+    _rowCache.clear();
     setState(() {
       _loading = true;
       _data = null;
       _active = -1;
       _following = true;
-      _keys = const [];
     });
 
     final data = await LyricsService.loadForSong(song);
@@ -1448,7 +1483,6 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     setState(() {
       _data = data;
       _loading = false;
-      _keys = List.generate(data?.lines.length ?? 0, (_) => GlobalKey());
     });
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0);
@@ -1470,18 +1504,111 @@ class _LyricsPanelState extends State<_LyricsPanel> {
   }
 
   void _scrollToActive() {
-    if (!mounted) return;
+    if (!mounted || !_scrollController.hasClients) return;
+    final data = _data;
     final index = _active;
-    if (index < 0 || index >= _keys.length) return;
-    final context = _keys[index].currentContext;
-    if (context != null) {
-      Scrollable.ensureVisible(
-        context,
-        duration: const Duration(milliseconds: 420),
-        curve: Curves.easeOutCubic,
-        alignment: 0.42,
-      );
+    if (data == null || index < 0 || index >= data.lines.length) return;
+    final position = _scrollController.position;
+    final total = data.lines.length;
+    // Index-based targeting (no per-line GlobalKeys): estimate the
+    // row offset from the measured average row extent, animate
+    // there, then correct precisely once the row is built. The
+    // token guards against overlapping animations (rapid line
+    // changes, seeks) resolving out of order.
+    final contentExtent = position.maxScrollExtent + position.viewportDimension;
+    final avgExtent = total == 0
+        ? 40.0
+        : ((contentExtent - 100) / total).clamp(24.0, 80.0).toDouble();
+    final target = (4 + index * avgExtent - position.viewportDimension * 0.42)
+        .clamp(0.0, position.maxScrollExtent)
+        .toDouble();
+    final token = ++_scrollToken;
+    final duration = widget.controller.performanceMode
+        ? Duration.zero
+        : const Duration(milliseconds: 420);
+    position
+        .animateTo(target, duration: duration, curve: Curves.easeOutCubic)
+        .whenComplete(() => _correctScrollToActive(index, token));
+  }
+
+  /// Precise alignment pass after the estimated-offset animation:
+  /// once the target row is built, snap it to the exact 0.42
+  /// alignment (the estimate can be off by a few pixels when lyric
+  /// lines wrap). Token-guarded like the animation itself.
+  Future<void> _correctScrollToActive(int index, int token) async {
+    if (!mounted || token != _scrollToken) return;
+    final lineContext = _findLineContext(index);
+    if (!mounted || lineContext == null) return;
+    Scrollable.ensureVisible(
+      lineContext,
+      alignment: 0.42,
+      duration: Duration.zero,
+    );
+  }
+
+  /// Finds the built element for lyric [index] by its local
+  /// [ValueKey] (rows carry `ValueKey<int>(index)`), or null when
+  /// the row is outside the built viewport range yet.
+  BuildContext? _findLineContext(int index) {
+    BuildContext? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element.widget.key == ValueKey<int>(index)) {
+        found = element;
+        return;
+      }
+      element.visitChildElements(visit);
     }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
+  /// Builds (or reuses) the row widget for [index]. [state] is
+  /// 2 = active, 1 = passed, 0 = upcoming; the cache key additionally
+  /// carries the theme inputs the row paints with, so theme/accent
+  /// changes rebuild rows exactly once.
+  Widget _lineRow(int index, LyricLine line, int state, PhoenixColors phoenix) {
+    final synced = _data!.synced;
+    final key = (state, phoenix.isDark, synced, phoenix.brandContent);
+    final cached = _rowCache[index];
+    if (cached != null && cached.$1 == key) return cached.$2;
+    final active = state == 2;
+    final passed = state == 1;
+    final row = InkWell(
+      key: ValueKey<int>(index),
+      borderRadius: BorderRadius.circular(10),
+      onTap: synced
+          ? () {
+              setState(() => _following = true);
+              widget.controller.seek(line.time);
+            }
+          : null,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: AnimatedDefaultTextStyle(
+          duration: widget.controller.performanceMode
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          curve: Curves.easeOut,
+          style: TextStyle(
+            fontSize: active ? 17 : 14.5,
+            height: 1.4,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            color: active
+                ? phoenix.contentMain
+                : passed
+                ? phoenix.contentSoft.withValues(alpha: 0.85)
+                : synced
+                ? phoenix.contentWeak
+                : phoenix.contentSoft,
+          ),
+          child: Text(line.text.isEmpty ? '···' : line.text),
+        ),
+      ),
+    );
+    _rowCache[index] = (key, row);
+    return row;
   }
 
   /// Lyrics can be added/edited only for a track with a local audio file
@@ -1691,43 +1818,14 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                       );
                     }
                     final line = data.lines[index];
-                    final active = data.synced && index == _active;
-                    final passed = data.synced && index < _active;
-                    return InkWell(
-                      key: _keys[index],
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: data.synced
-                          ? () {
-                              setState(() => _following = true);
-                              widget.controller.seek(line.time);
-                            }
-                          : null,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8,
-                          horizontal: 4,
-                        ),
-                        child: AnimatedDefaultTextStyle(
-                          duration: const Duration(milliseconds: 240),
-                          curve: Curves.easeOut,
-                          style: TextStyle(
-                            fontSize: active ? 17 : 14.5,
-                            height: 1.4,
-                            fontWeight: active
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: active
-                                ? phoenix.contentMain
-                                : passed
-                                ? phoenix.contentSoft.withValues(alpha: 0.85)
-                                : data.synced
-                                ? phoenix.contentWeak
-                                : phoenix.contentSoft,
-                          ),
-                          child: Text(line.text.isEmpty ? '···' : line.text),
-                        ),
-                      ),
-                    );
+                    final state = !data.synced
+                        ? 0
+                        : index == _active
+                        ? 2
+                        : index < _active
+                        ? 1
+                        : 0;
+                    return _lineRow(index, line, state, phoenix);
                   },
                 ),
               ),

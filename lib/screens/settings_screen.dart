@@ -313,6 +313,17 @@ class SettingsScreen extends StatelessWidget {
                                 onChanged: controller.setNormalize,
                               ),
                             ),
+                            const _RowDivider(),
+                            _SettingRow(
+                              icon: Icons.speed_rounded,
+                              title: 'Performance mode',
+                              subtitle:
+                                  'Simplify full-player effects on slower PCs.',
+                              trailing: Switch(
+                                value: controller.performanceMode,
+                                onChanged: controller.setPerformanceMode,
+                              ),
+                            ),
                           ],
                         ),
                       ],

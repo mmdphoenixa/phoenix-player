@@ -177,10 +177,11 @@ void main() {
     WidgetTester tester,
     PhoenixController controller,
     Directory dir,
+    Widget child,
   ) async {
     tester.view.physicalSize = const Size(1400, 800);
     tester.view.devicePixelRatio = 1;
-    await tester.pumpWidget(_app(_miniBar(controller, 1280)));
+    await tester.pumpWidget(_app(child));
     await tester.pump(const Duration(milliseconds: 100));
     // Lyrics load uses real dart:io; retrigger it from the real zone
     // (same pattern as lyrics_panel_test.dart).
@@ -194,7 +195,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('MiniPlayer shows the current synced lyric line', (tester) async {
+  testWidgets('CompactPlayer shows the synced lyric below the progress', (
+    tester,
+  ) async {
     addTearDown(tester.view.reset);
     final setup = await setupWithSidecar(
       tester,
@@ -203,11 +206,21 @@ void main() {
     );
     final controller = setup.controller;
 
-    await pumpMiniWithRealLyricsLoad(tester, controller, setup.dir);
+    await pumpMiniWithRealLyricsLoad(
+      tester,
+      controller,
+      setup.dir,
+      SizedBox(
+        width: 380,
+        height: 132,
+        child: CompactPlayer(controller: controller, onExpand: () {}),
+      ),
+    );
 
-    // Position 0 previews the first line; the artist is replaced.
+    // Position 0 previews the first line in the box below the
+    // progress bar; the artist still shows under the title.
     expect(find.text('First line'), findsOneWidget);
-    expect(find.text('Artist'), findsNothing);
+    expect(find.text('Artist'), findsOneWidget);
 
     controller.seek(const Duration(seconds: 15));
     await tester.pump(const Duration(milliseconds: 300));
@@ -225,7 +238,7 @@ void main() {
     });
   });
 
-  testWidgets('MiniPlayer keeps the artist for plain-only lyrics', (
+  testWidgets('CompactPlayer keeps the artist for plain-only lyrics', (
     tester,
   ) async {
     addTearDown(tester.view.reset);
@@ -236,7 +249,16 @@ void main() {
     );
     final controller = setup.controller;
 
-    await pumpMiniWithRealLyricsLoad(tester, controller, setup.dir);
+    await pumpMiniWithRealLyricsLoad(
+      tester,
+      controller,
+      setup.dir,
+      SizedBox(
+        width: 380,
+        height: 132,
+        child: CompactPlayer(controller: controller, onExpand: () {}),
+      ),
+    );
 
     expect(find.text('Artist'), findsOneWidget);
     expect(find.text('just some plain words'), findsNothing);

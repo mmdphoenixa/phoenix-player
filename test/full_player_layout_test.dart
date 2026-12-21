@@ -204,4 +204,76 @@ void main() {
       }
     });
   });
+
+  // The full player covers the custom title bar, so its top-bar
+  // middle stretch acts as the window-drag handle. A drag there must
+  // route to the platform drag call (guarded in tests) with no
+  // exception and no layout breakage.
+  testWidgets('full player top bar drags the window without errors', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    final setup = await _setUpController(tester);
+    final controller = setup.controller;
+
+    await _pumpAtSize(tester, controller, const Size(1100, 700));
+    expect(find.text('PLAYING FROM'), findsOneWidget);
+
+    // Drag from the middle of the top bar (the PLAYING FROM stretch).
+    await tester.dragFrom(const Offset(500, 30), const Offset(90, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('PLAYING FROM'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    await tester.runAsync(() async {
+      try {
+        await setup.dir.delete(recursive: true);
+      } catch (_) {
+        // Best-effort cleanup (see lyrics_panel_test.dart).
+      }
+    });
+  });
+
+  // Performance mode: side covers (prev/next artwork) disappear and
+  // the stage lays out cleanly at small sizes.
+  testWidgets('performance mode hides side covers and lays out cleanly', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    final setup = await _setUpController(tester);
+    final controller = setup.controller;
+
+    controller.setPerformanceMode(true);
+    expect(controller.performanceMode, isTrue);
+
+    for (final size in [const Size(1100, 700), const Size(800, 600)]) {
+      await _pumpAtSize(tester, controller, size);
+      final exception = tester.takeException();
+      expect(
+        exception,
+        isNull,
+        reason: 'Overflow/exception at $size: $exception',
+      );
+      expect(find.text('PLAYING FROM'), findsOneWidget);
+      // Only the center cover is built (prev/next sides are skipped).
+      expect(
+        find.byWidgetPredicate((w) => w.runtimeType.toString() == 'Artwork'),
+        findsOneWidget,
+      );
+    }
+
+    controller.setPerformanceMode(false);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    await tester.runAsync(() async {
+      try {
+        await setup.dir.delete(recursive: true);
+      } catch (_) {
+        // Best-effort cleanup (see lyrics_panel_test.dart).
+      }
+    });
+  });
 }

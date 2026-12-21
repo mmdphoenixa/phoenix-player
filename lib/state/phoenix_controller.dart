@@ -1904,6 +1904,16 @@ class PhoenixController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- Performance mode (full-player visual simplifications) ---
+
+  bool get performanceMode => SettingsService.instance.performanceMode;
+
+  void setPerformanceMode(bool value) {
+    if (performanceMode == value) return;
+    SettingsService.instance.setPerformanceMode(value);
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------------------
   // Derived collections
   // ---------------------------------------------------------------------------

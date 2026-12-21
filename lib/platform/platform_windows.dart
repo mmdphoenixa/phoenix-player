@@ -332,7 +332,11 @@ class _WindowStateHook with WindowListener {
 }
 
 Future<void> startWindowDrag() async {
-  await windowManager.startDragging();
+  try {
+    await windowManager.startDragging();
+  } catch (_) {
+    // Best-effort (e.g. no window manager in tests/web hosts).
+  }
 }
 
 Future<void> closeWindow() async {

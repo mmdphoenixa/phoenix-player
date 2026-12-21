@@ -57,11 +57,17 @@ class MarqueeText extends StatefulWidget {
     required this.text,
     this.style,
     this.textAlign = TextAlign.start,
+    this.animate = true,
   });
 
   final String text;
   final TextStyle? style;
   final TextAlign textAlign;
+
+  /// When false, overflowing text is ellipsized instead of scrolling
+  /// (used by the full player's performance mode). Toggling this off
+  /// at runtime stops and disposes the running animation.
+  final bool animate;
 
   @override
   State<MarqueeText> createState() => _MarqueeTextState();
@@ -73,6 +79,12 @@ class _MarqueeTextState extends State<MarqueeText>
   AnimationController? _anim;
   int _loopToken = 0;
   String? _loopKey;
+
+  /// Memoized overflow measurement: the transparent TextPainter
+  /// layout only reruns when text/style/width actually change,
+  /// instead of on every parent rebuild.
+  String? _layoutKey;
+  bool _layoutOverflow = false;
 
   @override
   void dispose() {
@@ -132,26 +144,45 @@ class _MarqueeTextState extends State<MarqueeText>
   }
 
   @override
+  void didUpdateWidget(covariant MarqueeText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Force the loop-start check to re-run when animation is toggled
+    // (perf mode on/off), otherwise the memoized loop key would keep
+    // the animation stopped after being re-enabled.
+    if (oldWidget.animate != widget.animate) _loopKey = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final style = widget.style ?? DefaultTextStyle.of(context).style;
-        final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
-          maxLines: 1,
-          textDirection: Directionality.of(context),
-        )..layout(maxWidth: double.infinity);
-        final overflow = painter.width > constraints.maxWidth + 0.5;
-        _maybeStart(
-          '${widget.text}|${constraints.maxWidth}|${style.fontSize}|$overflow',
-          overflow,
-        );
-        if (!overflow) {
+        final measureKey =
+            '${widget.text}|${constraints.maxWidth}|${style.fontSize}|'
+            '${style.fontFamily}|${style.fontWeight}|${style.letterSpacing}';
+        final bool overflow;
+        if (measureKey == _layoutKey) {
+          overflow = _layoutOverflow;
+        } else {
+          final painter = TextPainter(
+            text: TextSpan(text: widget.text, style: style),
+            maxLines: 1,
+            textDirection: Directionality.of(context),
+          )..layout(maxWidth: double.infinity);
+          overflow = painter.width > constraints.maxWidth + 0.5;
+          _layoutKey = measureKey;
+          _layoutOverflow = overflow;
+        }
+        _maybeStart('$measureKey|$overflow', overflow && widget.animate);
+        if (!overflow || !widget.animate) {
           return Text(
             widget.text,
             style: style,
             maxLines: 1,
             textAlign: widget.textAlign,
+            overflow: overflow && !widget.animate
+                ? TextOverflow.ellipsis
+                : null,
           );
         }
         return SingleChildScrollView(

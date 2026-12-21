@@ -32,6 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:phoenix_player/data/library.dart';
 import 'package:phoenix_player/main.dart';
+import 'package:phoenix_player/screens/full_player.dart';
 import 'package:phoenix_player/screens/home_screen.dart';
 import 'package:phoenix_player/screens/music_screen.dart';
 import 'package:phoenix_player/services/library_scanner.dart';
@@ -740,6 +741,70 @@ void main() {
       print(
         '[PERF] PhoenixShell resize (Music) avg=${_ms(_avg(musicTimes))} '
         'max=${_ms(_max(musicTimes))} samples=[${musicTimes.map(_ms).join(', ')}]',
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      await _cleanup(tester, controller, setup.dir);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // FullPlayer: first frame + repeated position ticks (seek increments)
+  // against the full-screen stage (ambient gradients, cover carousel,
+  // progress + waveform). Timed like the other widget benches: Dart
+  // build/layout/paint-recording cost in the JIT test VM, not GPU raster.
+  // -------------------------------------------------------------------------
+  testWidgets('PERF FullPlayer first frame and position ticks', (
+    tester,
+  ) async {
+    _setDesktopSize(tester);
+    final setup = await _setUp(tester);
+    final controller = setup.controller;
+    expect(controller.allSongs.length, kSongCount);
+    final theme = _theme();
+
+    Widget player() => MaterialApp(
+      theme: theme,
+      home: FullPlayer(
+        controller: controller,
+        onClose: () {},
+        onEqualizer: () {},
+        onSleepTimer: () {},
+      ),
+    );
+
+    try {
+      // Untimed warmup pump: JIT-warm FullPlayer code paths (the timed
+      // first frame below is still the first frame for this tree).
+      await tester.pumpWidget(player());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      final swFirst = Stopwatch()..start();
+      await tester.pumpWidget(player());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump();
+      swFirst.stop();
+      print(
+        '[PERF] FullPlayer first frame (warm JIT): ${_ms(swFirst.elapsed)}',
+      );
+      expect(tester.takeException(), isNull);
+
+      // Position ticks: seek forward in 5s steps (position listeners
+      // only, like the real 200ms poll), pumping frames in between.
+      final tickTimes = <Duration>[];
+      for (var i = 1; i <= 20; i++) {
+        final sw = Stopwatch()..start();
+        controller.seek(Duration(seconds: i * 5));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        sw.stop();
+        tickTimes.add(sw.elapsed);
+      }
+      print(
+        '[PERF] FullPlayer position-tick pump avg=${_ms(_avg(tickTimes))} '
+        'max=${_ms(_max(tickTimes))} samples=[${tickTimes.map(_ms).join(', ')}]',
       );
       expect(tester.takeException(), isNull);
     } finally {

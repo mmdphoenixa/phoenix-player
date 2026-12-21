@@ -55,6 +55,7 @@ class SettingsService extends ChangeNotifier {
   static const _kLastSongId = 'last_song_id';
   static const _kLastPositionMs = 'last_position_ms';
   static const _kSearchHistory = 'search_history';
+  static const _kPerformanceMode = 'performance_mode';
 
   SharedPreferences? _prefs;
   bool _initialized = false;
@@ -82,6 +83,7 @@ class SettingsService extends ChangeNotifier {
   double? _windowY;
   bool _windowMaximized = false;
   bool _miniMode = false;
+  bool _performanceMode = false;
   PlaybackEngine _playbackEngine = PlaybackEngine.legacy;
   double _crossfadeSeconds = 5;
   PlayerBackgroundMode _playerBackgroundMode = PlayerBackgroundMode.standard;
@@ -120,6 +122,7 @@ class SettingsService extends ChangeNotifier {
   double? get windowY => _windowY;
   bool get windowMaximized => _windowMaximized;
   bool get miniMode => _miniMode;
+  bool get performanceMode => _performanceMode;
   PlaybackEngine get playbackEngine => _playbackEngine;
   double get crossfadeSeconds => _crossfadeSeconds;
   PlayerBackgroundMode get playerBackgroundMode => _playerBackgroundMode;
@@ -174,6 +177,7 @@ class SettingsService extends ChangeNotifier {
     _windowY = _prefs?.getDouble(_kWindowY);
     _windowMaximized = _prefs?.getBool(_kWindowMaximized) ?? false;
     _miniMode = _prefs?.getBool(_kMiniMode) ?? false;
+    _performanceMode = _prefs?.getBool(_kPerformanceMode) ?? false;
     // Playback engine: migrate the legacy crossfade bool when the new
     // key was never written.
     final engineIndex = _prefs?.getInt(_kPlaybackEngine);
@@ -260,6 +264,13 @@ class SettingsService extends ChangeNotifier {
     if (_normalizeVolume == value) return;
     _normalizeVolume = value;
     await _prefs?.setBool(_kNormalizeVolume, value);
+    notifyListeners();
+  }
+
+  Future<void> setPerformanceMode(bool value) async {
+    if (_performanceMode == value) return;
+    _performanceMode = value;
+    await _prefs?.setBool(_kPerformanceMode, value);
     notifyListeners();
   }
 
@@ -574,6 +585,7 @@ class SettingsService extends ChangeNotifier {
     _windowY = null;
     _windowMaximized = false;
     _miniMode = false;
+    _performanceMode = false;
     _playbackEngine = PlaybackEngine.legacy;
     _crossfadeSeconds = 5;
     _playerBackgroundMode = PlayerBackgroundMode.standard;

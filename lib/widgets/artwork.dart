@@ -80,12 +80,32 @@ class _ArtworkPictureCache {
   static final Map<(ArtSpec, ArtSpec, ArtSpec, ArtSpec), ui.Picture>
   _mosaicCache = {};
 
+  /// Pictures evicted from the caches, awaiting disposal. A picture
+  /// handed to a painter may still be referenced by the current
+  /// frame tree at eviction time; disposing it immediately risks
+  /// use-after-dispose in the rasterizer. Retirement is deferred
+  /// until 64 further evictions have pushed it out of the retired
+  /// list — by then every frame that referenced it has long been
+  /// replaced. Bounded: at most [_maxRetired] pictures are retained.
+  static final List<ui.Picture> _retired = [];
+  static const int _maxRetired = 64;
+
+  static void _retire(ui.Picture picture) {
+    _retired.add(picture);
+    while (_retired.length > _maxRetired) {
+      _retired.removeAt(0).dispose();
+    }
+  }
+
   static void _put<K>(Map<K, ui.Picture> cache, K key, ui.Picture picture) {
     // Evict oldest entries one at a time (insertion order) instead of
     // disposing the whole cache, which caused a full re-record hitch
-    // every time the bound was reached during scrolling.
+    // every time the bound was reached during scrolling. Evicted
+    // pictures are retired (deferred disposal), never disposed while
+    // a painter may still reference them — see _retire.
     while (cache.length >= _maxEntries && cache.isNotEmpty) {
-      cache.remove(cache.keys.first)?.dispose();
+      final evicted = cache.remove(cache.keys.first);
+      if (evicted != null) _retire(evicted);
     }
     cache[key] = picture;
   }

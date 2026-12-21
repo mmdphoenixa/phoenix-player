@@ -77,28 +77,33 @@ class CompactPlayer extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  // Synced lyric line (pill) replaces the
-                                  // artist while available; plain lyrics
-                                  // are never shown in mini surfaces.
+                                  Text(
+                                    song.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: phoenix.contentSoft,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  _CompactProgress(controller: controller),
+                                  const SizedBox(height: 6),
+                                  // Synced lyric line lives BELOW the
+                                  // progress bar in a full-width box (so
+                                  // the text reads completely), not under
+                                  // the title. Plain lyrics never show;
+                                  // without synced lyrics the box hides.
                                   SyncedLyricLine(
                                     controller: controller,
+                                    fullWidth: true,
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                       color: phoenix.brandContent,
                                     ),
-                                    fallback: Text(
-                                      song.artist,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: phoenix.contentSoft,
-                                      ),
-                                    ),
+                                    fallback: const SizedBox.shrink(),
                                   ),
-                                  const SizedBox(height: 7),
-                                  _CompactProgress(controller: controller),
                                 ],
                               ),
                             ),

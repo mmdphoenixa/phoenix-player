@@ -6,18 +6,19 @@ import '../state/phoenix_controller.dart';
 import '../theme/phoenix_theme.dart';
 
 /// Shows the current SYNCED lyric line for the playing song in a
-/// small pill (mini/compact players), advancing with playback and
-/// fading/sliding between lines. Plain (unsynced) lyrics are never
-/// shown here: whenever there is nothing synced to display — no
-/// sidecar, plain-only lyrics, an empty file, or a playback error —
-/// [fallback] is rendered instead (callers pass their existing
-/// artist/error text there).
+/// small pill, advancing with playback and fading/sliding between
+/// lines. Used by the compact (mini-mode) player, below its progress
+/// bar. Plain (unsynced) lyrics are never shown here: whenever there
+/// is nothing synced to display — no sidecar, plain-only lyrics, an
+/// empty file, or a playback error — [fallback] is rendered instead
+/// (the compact player passes an empty box there, so nothing shows).
 class SyncedLyricLine extends StatefulWidget {
   const SyncedLyricLine({
     super.key,
     required this.controller,
     required this.fallback,
     required this.style,
+    this.fullWidth = false,
   });
 
   final PhoenixController controller;
@@ -27,6 +28,10 @@ class SyncedLyricLine extends StatefulWidget {
 
   /// Style for the lyric line text.
   final TextStyle style;
+
+  /// Stretch the pill to the full available width (centered text, up
+  /// to two lines) instead of shrink-wrapping the current line.
+  final bool fullWidth;
 
   @override
   State<SyncedLyricLine> createState() => _SyncedLyricLineState();
@@ -125,39 +130,39 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
     // Before the first timestamp, preview the first line.
     final index = _index < 0 ? 0 : _index;
     final line = data.lines[index];
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: phoenix.bgOverlayTop.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: phoenix.contentMain.withValues(alpha: 0.08),
+    final box = Container(
+      width: widget.fullWidth ? double.infinity : null,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: phoenix.bgOverlayTop.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: phoenix.contentMain.withValues(alpha: 0.08)),
+      ),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.18),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
           ),
         ),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 240),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.18),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          child: Text(
-            line.text,
-            key: ValueKey<int>(index),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
-            style: widget.style,
-          ),
+        child: Text(
+          line.text,
+          key: ValueKey<int>(index),
+          maxLines: widget.fullWidth ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+          softWrap: widget.fullWidth,
+          textAlign: widget.fullWidth ? TextAlign.center : TextAlign.start,
+          style: widget.style,
         ),
       ),
     );
+    return widget.fullWidth
+        ? box
+        : Align(alignment: Alignment.centerLeft, child: box);
   }
 }
