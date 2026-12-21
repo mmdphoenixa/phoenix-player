@@ -8,6 +8,7 @@ import '../state/phoenix_controller.dart';
 import '../theme/phoenix_theme.dart';
 import 'artwork.dart';
 import 'common.dart';
+import 'synced_lyric_line.dart';
 
 /// Compact "mini" player for a distraction-free listening experience.
 ///
@@ -76,13 +77,24 @@ class CompactPlayer extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  Text(
-                                    song.artist,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  // Synced lyric line (pill) replaces the
+                                  // artist while available; plain lyrics
+                                  // are never shown in mini surfaces.
+                                  SyncedLyricLine(
+                                    controller: controller,
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: phoenix.contentSoft,
+                                      fontWeight: FontWeight.w600,
+                                      color: phoenix.brandContent,
+                                    ),
+                                    fallback: Text(
+                                      song.artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: phoenix.contentSoft,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(height: 7),

@@ -877,13 +877,12 @@ class PhoenixController extends ChangeNotifier {
     _persistSession();
   }
 
-  // Throttle position updates to 30fps (~33ms) instead of every 500ms
-  static const _positionUpdateInterval = Duration(milliseconds: 33);
-  DateTime? _lastPositionNotify;
-
-  // 500ms matches Dopamine's progress interval: frequent enough for the
-  // seek bar, cheap enough to poll the engine position on.
-  static const _tickInterval = Duration(milliseconds: 500);
+  // 200ms engine-poll cadence. The old 500ms (Dopamine's interval)
+  // added up to ~500ms of latency to lyric-line highlights: a line
+  // whose timestamp had passed only lit up on the next poll. 200ms
+  // keeps that delay imperceptible while the poll itself (position
+  // read + throttled session persist) stays trivially cheap.
+  static const _tickInterval = Duration(milliseconds: 200);
 
   /// The song automatic advancement would play next, mirroring [next]'s
   /// repeat/sleep/end-of-queue rules without advancing. Null when
@@ -1019,14 +1018,14 @@ class PhoenixController extends ChangeNotifier {
       // Position updates go ONLY through position listeners, NOT notifyListeners
     }
 
-    // Throttle position notifications to ~30fps, ONLY via position listeners
+    // Notify position listeners on every tick, ONLY via position
+    // listeners. (This used to be throttled to ~30fps by wall-clock
+    // DateTime diffs; with the 200ms tick cadence every tick is
+    // already past that interval in real time, and the wall-clock
+    // check suppressed all but the first notify inside a single
+    // event-loop burst — visible in tests as a stuck lyric line.)
     if (positionDirty) {
-      final now = DateTime.now();
-      if (_lastPositionNotify == null ||
-          now.difference(_lastPositionNotify!) >= _positionUpdateInterval) {
-        _lastPositionNotify = now;
-        _notifyPositionListeners();
-      }
+      _notifyPositionListeners();
     }
 
     // ONLY notify main listeners on REAL state changes (not position updates)

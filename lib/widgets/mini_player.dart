@@ -5,6 +5,7 @@ import '../state/phoenix_controller.dart';
 import '../theme/phoenix_theme.dart';
 import 'artwork.dart';
 import 'common.dart';
+import 'synced_lyric_line.dart';
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({
@@ -324,13 +325,25 @@ class _NowPlayingInfo extends StatelessWidget {
                     Row(
                       children: [
                         Flexible(
-                          child: MarqueeText(
-                            text: controller.playbackError ?? song.artist,
+                          // Synced lyric line replaces the artist while
+                          // available (plain lyrics never shown here);
+                          // the fallback keeps the exact previous
+                          // artist/error rendering.
+                          child: SyncedLyricLine(
+                            controller: controller,
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: controller.playbackError != null
-                                  ? const Color(0xFFFF8A80)
-                                  : phoenix.contentSoft,
+                              fontWeight: FontWeight.w600,
+                              color: phoenix.brandContent,
+                            ),
+                            fallback: MarqueeText(
+                              text: controller.playbackError ?? song.artist,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: controller.playbackError != null
+                                    ? const Color(0xFFFF8A80)
+                                    : phoenix.contentSoft,
+                              ),
                             ),
                           ),
                         ),

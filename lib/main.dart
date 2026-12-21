@@ -474,8 +474,15 @@ class _PhoenixShellState extends State<PhoenixShell> {
     // keys, Ctrl chords) reach the shortcuts; the rest belong to the
     // editor. This mirrors focus-bubbling behavior for the global
     // HardwareKeyboard handler above.
+    // NOTE: the focused node's context is its Focus widget, never the
+    // EditableText itself (EditableText is an ANCESTOR of that Focus),
+    // so `widget is EditableText` was always false and single-letter
+    // shortcuts fired while typing in dialogs/fields.
+    final focusContext = FocusManager.instance.primaryFocus?.context;
     final editing =
-        FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+        focusContext != null &&
+        (focusContext.widget is EditableText ||
+            focusContext.findAncestorWidgetOfExactType<EditableText>() != null);
     if (editing && !ctrl && key != LogicalKeyboardKey.escape) {
       final isMediaKey =
           key == LogicalKeyboardKey.mediaPlayPause ||

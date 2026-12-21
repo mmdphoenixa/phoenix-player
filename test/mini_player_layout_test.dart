@@ -144,4 +144,112 @@ void main() {
       }
     });
   });
+
+  // The mini surfaces show the current SYNCED lyric line instead of
+  // the artist; plain-only lyrics keep the artist fallback.
+  Future<({PhoenixController controller, Directory dir})> setupWithSidecar(
+    WidgetTester tester,
+    String name,
+    String contents,
+  ) async {
+    return (await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('phoenix_mini_lyr_');
+      final audio = File(p.join(dir.path, 'song.mp3'));
+      await audio.writeAsBytes(const [0]);
+      await File(p.join(dir.path, name)).writeAsString(contents);
+      final scanned = ScannedSong(
+        id: audio.path,
+        title: 'Song',
+        artist: 'Artist',
+        album: 'Album',
+        duration: const Duration(minutes: 3),
+        filePath: audio.path,
+        fileSize: 1,
+        modifiedTime: DateTime(2026, 1, 1),
+      );
+      final controller = PhoenixController(scanFn: (_) async => [scanned]);
+      await controller.addMusicFolder(dir.path);
+      return (controller: controller, dir: dir);
+    }))!;
+  }
+
+  Future<void> pumpMiniWithRealLyricsLoad(
+    WidgetTester tester,
+    PhoenixController controller,
+    Directory dir,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(_app(_miniBar(controller, 1280)));
+    await tester.pump(const Duration(milliseconds: 100));
+    // Lyrics load uses real dart:io; retrigger it from the real zone
+    // (same pattern as lyrics_panel_test.dart).
+    await tester.runAsync(() async {
+      await controller.removeMusicFolder(dir.path);
+      await controller.addMusicFolder(dir.path);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump(const Duration(milliseconds: 100));
+    // AnimatedSwitcher fade-in for the first lyric line.
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  testWidgets('MiniPlayer shows the current synced lyric line', (tester) async {
+    addTearDown(tester.view.reset);
+    final setup = await setupWithSidecar(
+      tester,
+      'song.lrc',
+      '[00:07.00]First line\n[00:14.00]Second line\n[00:21.00]Third line\n',
+    );
+    final controller = setup.controller;
+
+    await pumpMiniWithRealLyricsLoad(tester, controller, setup.dir);
+
+    // Position 0 previews the first line; the artist is replaced.
+    expect(find.text('First line'), findsOneWidget);
+    expect(find.text('Artist'), findsNothing);
+
+    controller.seek(const Duration(seconds: 15));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Second line'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    await tester.runAsync(() async {
+      try {
+        await setup.dir.delete(recursive: true);
+      } catch (_) {
+        // Best-effort cleanup (see lyrics_panel_test.dart).
+      }
+    });
+  });
+
+  testWidgets('MiniPlayer keeps the artist for plain-only lyrics', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    final setup = await setupWithSidecar(
+      tester,
+      'song.txt',
+      'just some plain words\n',
+    );
+    final controller = setup.controller;
+
+    await pumpMiniWithRealLyricsLoad(tester, controller, setup.dir);
+
+    expect(find.text('Artist'), findsOneWidget);
+    expect(find.text('just some plain words'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    await tester.runAsync(() async {
+      try {
+        await setup.dir.delete(recursive: true);
+      } catch (_) {
+        // Best-effort cleanup (see lyrics_panel_test.dart).
+      }
+    });
+  });
 }

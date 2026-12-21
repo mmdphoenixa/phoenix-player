@@ -62,7 +62,15 @@ class _FullPlayerState extends State<FullPlayer> {
       color: phoenix.bgMain,
       child: Stack(
         children: [
-          _AmbientStage(song: song, controller: controller),
+          // Static per song/theme, but the stage has no repaint
+          // boundary of its own: without one, every animated sibling
+          // (marquee tickers, EQ bars, lyrics highlight) repaints the
+          // three full-screen background gradients every frame — the
+          // full-player lag on weaker GPUs. Isolate the background
+          // into its own layer so it only repaints when it changes.
+          RepaintBoundary(
+            child: _AmbientStage(song: song, controller: controller),
+          ),
           SafeArea(
             child: Column(
               children: [
@@ -1997,6 +2005,10 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
   List<LrcLibMatch>? _results;
   int? _installingId;
 
+  /// How many results are shown; starts at 10 and grows by 10 per
+  /// "Show more" tap (LRCLIB returns up to 20 per search).
+  int _visibleCount = 10;
+
   @override
   void initState() {
     super.initState();
@@ -2028,6 +2040,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
     setState(() {
       _searching = true;
       _error = null;
+      _visibleCount = 10;
     });
     try {
       final results = await OnlineLyricsService.search(
@@ -2155,67 +2168,93 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
         ),
       );
     }
-    return ListView.separated(
-      shrinkWrap: true,
-      itemCount: results.length,
-      separatorBuilder: (_, _) => Divider(height: 1, color: phoenix.hairline),
-      itemBuilder: (context, index) {
-        final match = results[index];
-        final installing = _installingId == match.id;
-        final subtitle = [
-          if (match.artistName.isNotEmpty) match.artistName,
-          if (match.albumName.isNotEmpty) match.albumName,
-          if (match.durationSeconds > 0)
-            formatDuration(Duration(seconds: match.durationSeconds)),
-          match.hasSyncedLyrics ? 'Synced' : 'Plain',
-        ].join(' · ');
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              Icon(Icons.lyrics_outlined, size: 18, color: phoenix.contentSoft),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final visibleCount = math.min(_visibleCount, results.length);
+    final hasMore = _visibleCount < results.length;
+    return Column(
+      children: [
+        Expanded(
+          child: ListView.separated(
+            itemCount: visibleCount,
+            separatorBuilder: (_, _) =>
+                Divider(height: 1, color: phoenix.hairline),
+            itemBuilder: (context, index) {
+              final match = results[index];
+              final installing = _installingId == match.id;
+              final subtitle = [
+                if (match.artistName.isNotEmpty) match.artistName,
+                if (match.albumName.isNotEmpty) match.albumName,
+                if (match.durationSeconds > 0)
+                  formatDuration(Duration(seconds: match.durationSeconds)),
+                match.hasSyncedLyrics ? 'Synced' : 'Plain',
+              ].join(' · ');
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
                   children: [
-                    Text(
-                      match.trackName.isNotEmpty
-                          ? match.trackName
-                          : widget.song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: phoenix.contentMain,
+                    Icon(
+                      Icons.lyrics_outlined,
+                      size: 18,
+                      color: phoenix.contentSoft,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            match.trackName.isNotEmpty
+                                ? match.trackName
+                                : widget.song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: phoenix.contentMain,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: phoenix.contentWeak,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: phoenix.contentWeak,
-                      ),
+                    const SizedBox(width: 10),
+                    PhoenixButton(
+                      label: installing ? 'Installing…' : 'Download & Install',
+                      icon: Icons.download_rounded,
+                      height: 34,
+                      fontSize: 12,
+                      style: PhoenixButtonStyle.tonal,
+                      onPressed: _installingId == null
+                          ? () => _install(match)
+                          : null,
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              PhoenixButton(
-                label: installing ? 'Installing…' : 'Download & Install',
-                icon: Icons.download_rounded,
-                height: 34,
-                fontSize: 12,
-                style: PhoenixButtonStyle.tonal,
-                onPressed: _installingId == null ? () => _install(match) : null,
-              ),
-            ],
+              );
+            },
           ),
-        );
-      },
+        ),
+        if (hasMore)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: PhoenixButton(
+              label: 'Show more',
+              icon: Icons.expand_more_rounded,
+              height: 38,
+              fontSize: 12.5,
+              style: PhoenixButtonStyle.outline,
+              onPressed: () => setState(() => _visibleCount += 10),
+            ),
+          ),
+      ],
     );
   }
 
@@ -2442,7 +2481,9 @@ class _LyricsEditorDialogState extends State<_LyricsEditorDialog> {
         width: 560,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: phoenix.isDark ? const Color(0xFF1A3326) : phoenix.bgOverlay,
+          // Theme token in both modes (the old hardcoded dark-green
+          // 0xFF1A3326 ignored the active palette entirely).
+          color: phoenix.bgOverlay,
           borderRadius: BorderRadius.circular(26),
           border: Border.all(
             color: phoenix.contentMain.withValues(alpha: 0.08),

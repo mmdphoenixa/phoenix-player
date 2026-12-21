@@ -146,12 +146,15 @@ void main() {
     controller.togglePlay();
     // The controller's periodic timer was created inside runAsync during
     // setup, so it runs on the real clock: let a real tick fire, then
-    // rebuild in the fake zone to observe the highlight.
+    // rebuild in the fake zone to observe the highlight. Pump well past
+    // the next line boundary (but short of the one after) so the
+    // assertion does not depend on the exact tick cadence.
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 800));
     });
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
 
     expect(fontSizeOf(lines[1].text), 17);
     expect(tester.takeException(), isNull);
