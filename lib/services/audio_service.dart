@@ -185,7 +185,11 @@ class AudioService extends ChangeNotifier {
       (pos) {
         if (_disposed || pos == _position) return;
         _position = pos;
-        notifyListeners();
+        // No notifyListeners here: position events arrive far more
+        // often than any listener needs. The controller polls this
+        // getter on its 200ms tick and republishes through its own
+        // position listeners; AudioService listeners only care about
+        // state/duration/completion changes (notified below).
       },
       onError: (Object error, StackTrace stack) =>
           _logStreamError('position', error, stack),
@@ -637,13 +641,31 @@ class AudioService extends ChangeNotifier {
       _crossfadeTarget = null;
       return;
     }
-    if (generation != _playGeneration || !_isCrossfading) return;
+    if (generation != _playGeneration || !_isCrossfading) {
+      // Superseded while starting (skip/pause): clear the crossfade
+      // flags so the watch tick doesn't stay blocked forever, and
+      // silence the preload we just started.
+      _isCrossfading = false;
+      _crossfadeTarget = null;
+      _quiet(preload.setVolume(0));
+      _quiet(preload.pause());
+      return;
+    }
     final fade = _crossfadeDuration;
     var elapsed = Duration.zero;
     _crossfadeRampTimer?.cancel();
     _crossfadeRampTimer = Timer.periodic(const Duration(milliseconds: 100), (
       timer,
     ) async {
+      // A newer play/pause request superseded this ramp: stop here
+      // instead of touching volumes on players that may have been
+      // swapped/disposed underneath us (the abort path in playSong
+      // normally beats this callback, this is the backstop).
+      if (generation != _playGeneration || _disposed || !_isCrossfading) {
+        timer.cancel();
+        if (identical(_crossfadeRampTimer, timer)) _crossfadeRampTimer = null;
+        return;
+      }
       elapsed += const Duration(milliseconds: 100);
       final ratio = (elapsed.inMilliseconds / fade.inMilliseconds).clamp(
         0.0,
@@ -805,7 +827,9 @@ class AudioService extends ChangeNotifier {
         _onTrackCompleted();
         timer.cancel();
       }
-      notifyListeners();
+      // No notifyListeners: like the engine position stream above,
+      // simulated position is poll-read by the controller tick;
+      // completion above still notifies through _onTrackCompleted.
     });
   }
 

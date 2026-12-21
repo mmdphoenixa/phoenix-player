@@ -28,6 +28,14 @@ void main() => CrashHandler.runGuarded(_main);
 Future<void> _main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Bound decoded cover-art memory below Flutter's generous defaults
+  // (1000 images / ~100MB of rasters). Covers decode at 384px wide
+  // (~0.6MB each), so 400 images / 64MB keeps a few hundred albums
+  // instantly available while leaving the saved-from-disk bytes in
+  // the scanner cache as the only other retention.
+  PaintingBinding.instance.imageCache.maximumSize = 400;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
+
   // Single instance: a second launch brings the running window to the
   // front and exits instead of opening another player. exit() (not
   // return) because the runner window/engine outlives a bare return
