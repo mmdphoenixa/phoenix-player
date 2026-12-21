@@ -77,7 +77,11 @@
 
 ## 🆕 What's new in 1.3.0
 
-- **Online lyrics now come from [LRCLIB](https://lrclib.net)** — the Search online dialog queries the LRCLIB database by title, artist and album (empty fields are omitted) and installs synced lyrics next to your audio file with one click, replacing the small community GitHub repository.
+- **Online lyrics now come from [LRCLIB](https://lrclib.net)** — the Search online dialog queries the LRCLIB database by title, artist and album (empty fields are omitted) and installs synced lyrics next to your audio file with one click, replacing the small community GitHub repository. Results show 10 at a time with a **Show more** button for the next batch.
+- **Mini-mode lyric box** — in the compact mini player, the current synced lyric line now shows in a full-width box under the progress bar (plain lyrics keep showing the artist there; the bottom playback bar is unchanged).
+- **Faster, smoother full player** — lyric rows are cached and scrolled by index (no more per-line keys or overlapping scroll animations), lyric highlights follow the music with ≤200ms latency instead of up to ~500ms, the ambient background no longer repaints on every animation frame, and the window can now be dragged by the full player's top bar. Typing in search/edit fields no longer fires single-key shortcuts (T/E/M/… just type).
+- **Performance mode** (Settings) simplifies full-player effects for slower PCs: flat background, no neighboring covers, no marquee scrolling, instant lyric transitions.
+- **Artwork cache safety** — evicted cover pictures are disposed only after older frames have moved on, and decoded cover memory is capped.
 
 ---
 
@@ -108,7 +112,7 @@
 - **System media keys** — `Fn+F7` play/pause, `Fn+F8` next, `Fn+F9` previous (plus dedicated media keys) while the app window is focused.
 - **Resume playback** — reopening the app restores your last queue, track and exact position (paused, ready to press play). The Recently played shelf/panel remembers your last 20 tracks across restarts.
 - Long track titles **marquee-scroll** in the full and mini players instead of truncating.
-- Synced **lyrics**: `.lrc` sidecars next to your audio files, smooth highlight + auto-scroll, tap a line to seek. The built-in editor supports paste, importing an `.lrc` file, inserting a timestamp at the current playback position, and deleting lyrics. You can also search the [LRCLIB](https://lrclib.net) lyrics database from the lyrics panel (by title, artist and album) and install a match with one click.
+- Synced **lyrics**: `.lrc` sidecars next to your audio files, smooth highlight + auto-scroll, tap a line to seek. The built-in editor supports paste, importing an `.lrc` file, inserting a timestamp at the current playback position, and deleting lyrics. You can also search the [LRCLIB](https://lrclib.net) lyrics database from the lyrics panel (by title, artist and album) and install a match with one click — results are paged 10 at a time with a **Show more** button. In the compact mini player, the current synced line shows in a full-width box under the progress bar.
 - **Sleep timer**: pause after 5–60 minutes (with a volume fade-out in the last 5 seconds) or at the end of the current track.
 
 ### 📋 Playlists
@@ -126,6 +130,7 @@
 ### ⚡ Performance
 - Lazy virtualized lists (only visible rows are built), cached artwork decoding, no ripple/animation overhead in lists, and inactive pages are not built at all.
 - Smooth mouse-wheel/trackpad scrolling everywhere via [silky_scroll](https://pub.dev/packages/silky_scroll).
+- **Performance mode** (Settings) reduces full-player effects — flat background, no neighboring covers, no marquee scrolling, instant lyric transitions — for smoother playback on low-end PCs.
 - Shutdown is clean and fast (~0.5s); crashes are logged to `%TEMP%\phoenix_player\crash.log` (the app never auto-restarts or spawns helper processes).
 - The window is completely frameless (edge-to-edge content, square corners) with smooth resizing from every edge/corner — and it remembers its last size, position and maximized state.
 - Scrollbars on every list are always visible and draggable.
