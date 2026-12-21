@@ -334,7 +334,7 @@ const String kUiFont = 'Segoe UI';
 const String kDisplayFont = 'TiltWarp';
 
 /// Running app version (keep in sync with pubspec.yaml on release).
-const String kAppVersion = '1.2.1';
+const String kAppVersion = '1.3.0';
 
 ThemeData buildPhoenixTheme(PhoenixPalette palette, PhoenixAccent accent) {
   final colors = PhoenixColors(palette: palette, accent: accent);

@@ -5,60 +5,178 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../theme/phoenix_theme.dart';
 
-/// One `.lrc` file found in the phoenix-lyrics repository.
-class OnlineLyricMatch {
-  const OnlineLyricMatch({required this.path, required this.size});
+/// One lyrics record returned by the LRCLIB search API.
+class LrcLibMatch {
+  const LrcLibMatch({
+    required this.id,
+    required this.trackName,
+    required this.artistName,
+    required this.albumName,
+    required this.durationSeconds,
+    required this.syncedLyrics,
+    required this.plainLyrics,
+  });
 
-  /// Repository path, e.g. `Daft Punk - Get Lucky.lrc`.
-  final String path;
-  final int size;
+  /// Stable LRCLIB record ID.
+  final int id;
+  final String trackName;
+  final String artistName;
+  final String albumName;
 
-  String get name => path.split('/').last;
+  /// Track duration in seconds (0 when the record carries none).
+  final int durationSeconds;
+
+  /// LRC-formatted synced lyrics, when the record has them.
+  final String? syncedLyrics;
+
+  /// Plain unsynced lyrics, when available.
+  final String? plainLyrics;
+
+  /// Whether this record carries line-timed lyrics.
+  bool get hasSyncedLyrics =>
+      syncedLyrics != null && syncedLyrics!.trim().isNotEmpty;
+
+  /// Text to install as the song's `.lrc` sidecar: the synced lyrics
+  /// when present, otherwise the plain ones. Null when neither exists
+  /// (such records are filtered out during parsing).
+  String? get installText {
+    if (hasSyncedLyrics) return syncedLyrics;
+    final plain = plainLyrics;
+    if (plain != null && plain.trim().isNotEmpty) return plain;
+    return null;
+  }
 }
 
-/// Searches the public `mmdphoenixa/phoenix-lyrics` GitHub repository
-/// for synced lyrics and downloads matches. Read-only and token-free
-/// (public repo + raw downloads); results are matched by filename
-/// tokens (artist/title words), best matches first.
+/// Searches the public [LRCLIB](https://lrclib.net/docs) lyrics
+/// database (`GET /api/search`) for synced/plain lyrics by track
+/// title, artist and album. Read-only and key-free; requests are
+/// identified with a descriptive User-Agent per LRCLIB's client
+/// requirements, with timeouts, a body-size cap and Retry-After
+/// honor on 429. Results keep the server's relevance order;
+/// instrumental and lyric-less records are filtered out because
+/// there is nothing installable to show for them.
 class OnlineLyricsService {
   const OnlineLyricsService._();
-
-  static const _repo = 'mmdphoenixa/phoenix-lyrics';
-  static const _branch = 'main';
 
   /// Connection/response-header timeout: a hung request must fail into
   /// the caller's error path instead of leaving the search UI waiting
   /// forever. Body reads get the same budget via the join timeout.
   static const _requestTimeout = Duration(seconds: 20);
 
-  /// Upper bound for the repository-tree JSON (grows with the repo).
-  static const _maxTreeBytes = 8 * 1024 * 1024;
+  /// Upper bound for the search response body (20 records including
+  /// lyric texts are well below this).
+  static const _maxSearchBytes = 8 * 1024 * 1024;
 
-  /// Upper bound for one downloaded lyric file (real files are KBs).
-  static const _maxLyricsBytes = 2 * 1024 * 1024;
+  static const _searchBaseUrl = 'https://lrclib.net/api/search';
 
-  static String get _treeUrl =>
-      'https://api.github.com/repos/$_repo/git/trees/$_branch?recursive=1';
+  /// LRCLIB asks every client to identify itself with the app name,
+  /// version and a homepage/contact link (identified clients get a
+  /// higher rate allowance than generic ones).
+  static String get _userAgent =>
+      'PhoenixPlayer/$kAppVersion '
+      '(https://github.com/mmdphoenixa/phoenix-player)';
 
-  /// GETs [url] as text with timeouts and a body-size cap. Throws
-  /// [HttpException] on HTTP errors/oversized bodies and
-  /// [TimeoutException] on stalls — callers surface both as a failed
-  /// search/download instead of hanging.
-  static Future<String> _getText(
-    Uri url, {
-    required int maxBytes,
-    required String errorLabel,
+  /// Builds the LRCLIB search URI from the (user-editable) title,
+  /// artist and album fields: empty fields are omitted entirely
+  /// rather than sent blank. LRCLIB requires at least `track_name`
+  /// or `q`, so when the title is empty but artist/album are present
+  /// they fall back to a single keyword query.
+  @visibleForTesting
+  static Uri buildSearchUri({
+    required String title,
+    required String artist,
+    required String album,
+  }) {
+    final t = title.trim();
+    final a = artist.trim();
+    final al = album.trim();
+    final params = <String, String>{};
+    if (t.isNotEmpty) params['track_name'] = t;
+    if (a.isNotEmpty) params['artist_name'] = a;
+    if (al.isNotEmpty) params['album_name'] = al;
+    if (t.isEmpty && (a.isNotEmpty || al.isNotEmpty)) {
+      params['q'] = [a, al].where((s) => s.isNotEmpty).join(' ');
+    }
+    return Uri.parse(_searchBaseUrl)
+        .replace(queryParameters: params.isEmpty ? null : params);
+  }
+
+  /// Parses an LRCLIB `/api/search` response body, preserving the
+  /// server's relevance order. Instrumental records and records
+  /// without any installable lyric text are skipped.
+  @visibleForTesting
+  static List<LrcLibMatch> parseSearchResults(String body) {
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(body);
+    } catch (_) {
+      return const [];
+    }
+    if (decoded is! List) return const [];
+    final results = <LrcLibMatch>[];
+    for (final entry in decoded) {
+      if (entry is! Map) continue;
+      if (entry['instrumental'] == true) continue;
+      final synced = entry['syncedLyrics'];
+      final plain = entry['plainLyrics'];
+      final hasSynced = synced is String && synced.trim().isNotEmpty;
+      final hasPlain = plain is String && plain.trim().isNotEmpty;
+      if (!hasSynced && !hasPlain) continue;
+      results.add(
+        LrcLibMatch(
+          id: (entry['id'] as num?)?.toInt() ?? 0,
+          trackName: (entry['trackName'] as String?)?.trim() ?? '',
+          artistName: (entry['artistName'] as String?)?.trim() ?? '',
+          albumName: (entry['albumName'] as String?)?.trim() ?? '',
+          durationSeconds: ((entry['duration'] as num?) ?? 0).round(),
+          syncedLyrics: hasSynced ? synced : null,
+          plainLyrics: hasPlain ? plain : null,
+        ),
+      );
+    }
+    return results;
+  }
+
+  /// Searches LRCLIB by title/artist/album (empty fields omitted).
+  /// Throws [HttpException] on network/HTTP errors — including a
+  /// friendly rate-limit message honoring `Retry-After` on 429 — and
+  /// [TimeoutException] on stalls; callers surface both as a failed
+  /// search instead of hanging.
+  static Future<List<LrcLibMatch>> search({
+    required String title,
+    required String artist,
+    String album = '',
   }) async {
-    final client = HttpClient()..userAgent = 'PhoenixPlayer/$kAppVersion';
+    final uri = buildSearchUri(title: title, artist: artist, album: album);
+    if (uri.queryParameters.isEmpty) return const [];
+    final body = await _getText(uri);
+    return parseSearchResults(body);
+  }
+
+  /// GETs [url] as text with timeouts and a body-size cap.
+  static Future<String> _getText(Uri url) async {
+    final client = HttpClient()..userAgent = _userAgent;
     try {
       final request = await client.getUrl(url).timeout(_requestTimeout);
-      request.headers.set('Accept', 'application/vnd.github+json');
+      request.headers.set('Accept', 'application/json');
       final response = await request.close().timeout(_requestTimeout);
-      if (response.statusCode != 200) {
-        throw HttpException('$errorLabel (HTTP ${response.statusCode})');
+      if (response.statusCode == 429) {
+        // LRCLIB requires honoring Retry-After; surface it as a
+        // friendly message instead of hammering the API.
+        final retryAfter = response.headers.value('retry-after');
+        throw HttpException(
+          retryAfter != null && retryAfter.isNotEmpty
+              ? 'LRCLIB rate limit reached — try again in ${retryAfter}s.'
+              : 'LRCLIB rate limit reached — try again shortly.',
+        );
       }
-      if (response.contentLength > maxBytes) {
-        throw HttpException('$errorLabel (response too large)');
+      if (response.statusCode != 200) {
+        throw HttpException(
+          'LRCLIB search failed (HTTP ${response.statusCode})',
+        );
+      }
+      if (response.contentLength > _maxSearchBytes) {
+        throw const HttpException('LRCLIB search failed (response too large)');
       }
       return await response
           .transform(utf8.decoder)
@@ -68,84 +186,4 @@ class OnlineLyricsService {
       client.close(force: true);
     }
   }
-
-  static String _rawUrlFor(String path) =>
-      'https://raw.githubusercontent.com/$_repo/$_branch/'
-      '${path.split('/').map(Uri.encodeComponent).join('/')}';
-
-  static String _normalize(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
-      .trim();
-
-  static final _lyricExtension = RegExp(r'\.(lrc|lrk)$', caseSensitive: false);
-
-  static List<String> _tokensOf(String value) =>
-      _normalize(value).split(' ').where((t) => t.isNotEmpty).toList();
-
-  /// Whether [path]'s file name contains every meaningful word from
-  /// [title]/[artist] (case/punctuation-insensitive). Both `.lrc` and
-  /// `.lrk` files are accepted (some lyric sources ship `.lrk`).
-  @visibleForTesting
-  static bool matchesQuery(String path, String title, String artist) {
-    final lower = path.toLowerCase();
-    if (!lower.endsWith('.lrc') && !lower.endsWith('.lrk')) return false;
-    final fileName = path.split('/').last;
-    final norm = _normalize(fileName.replaceAll(_lyricExtension, ''));
-    final query = {..._tokensOf(artist), ..._tokensOf(title)};
-    if (query.isEmpty) return false;
-    return query.every(norm.contains);
-  }
-
-  /// Finds `.lrc` files whose names contain every meaningful word from
-  /// [title] and [artist]. Throws on network/HTTP errors.
-  static Future<List<OnlineLyricMatch>> search({
-    required String title,
-    required String artist,
-  }) async {
-    final body = await _getText(
-      Uri.parse(_treeUrl),
-      maxBytes: _maxTreeBytes,
-      errorLabel: 'GitHub search failed',
-    );
-    final json = jsonDecode(body) as Map<String, dynamic>;
-    final tree = (json['tree'] as List?) ?? const [];
-
-    final artistTokens = _tokensOf(artist);
-    final titleTokens = _tokensOf(title);
-    if (artistTokens.isEmpty && titleTokens.isEmpty) return const [];
-
-    final scored = <(int, OnlineLyricMatch)>[];
-    for (final entry in tree) {
-      final map = entry as Map;
-      final path = (map['path'] as String?) ?? '';
-      if (!matchesQuery(path, title, artist)) continue;
-      final norm = _normalize(
-        path.split('/').last.replaceAll(_lyricExtension, ''),
-      );
-      var score = 0;
-      if (artistTokens.isNotEmpty && artistTokens.every(norm.contains)) {
-        score += 2;
-      }
-      if (titleTokens.isNotEmpty && titleTokens.every(norm.contains)) {
-        score += 1;
-      }
-      scored.add((
-        score,
-        OnlineLyricMatch(path: path, size: (map['size'] as num?)?.toInt() ?? 0),
-      ));
-    }
-    scored.sort((a, b) {
-      final byScore = b.$1.compareTo(a.$1);
-      return byScore != 0 ? byScore : a.$2.path.compareTo(b.$2.path);
-    });
-    return [for (final s in scored) s.$2];
-  }
-
-  /// Downloads the raw `.lrc` contents for a repository [path].
-  static Future<String> download(String path) => _getText(
-    Uri.parse(_rawUrlFor(path)),
-    maxBytes: _maxLyricsBytes,
-    errorLabel: 'Download failed',
-  );
 }

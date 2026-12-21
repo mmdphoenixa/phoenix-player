@@ -36,7 +36,7 @@ class UpdateService {
   /// Upper bound for the release JSON body.
   static const _maxReleaseJsonBytes = 2 * 1024 * 1024;
 
-  /// Numeric semver-ish comparison ('v1.2.1' vs '1.2.0' → positive).
+  /// Numeric semver-ish comparison ('v1.3.0' vs '1.2.1' → positive).
   static int compareVersions(String a, String b) {
     List<int> parse(String v) => v
         .replaceFirst(RegExp(r'^v'), '')

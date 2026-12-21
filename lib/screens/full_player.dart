@@ -1976,9 +1976,9 @@ class _LyricsEditButton extends StatelessWidget {
   }
 }
 
-/// Online lyrics search over the phoenix-lyrics GitHub repository.
-/// Pops `true` after a match was downloaded, validated and installed
-/// as the song's `.lrc` sidecar; the panel state then reloads lyrics.
+/// Online lyrics search over LRCLIB (lrclib.net).
+/// Pops `true` after a match was validated and installed as the
+/// song's `.lrc` sidecar; the panel state then reloads lyrics.
 class _OnlineLyricsDialog extends StatefulWidget {
   const _OnlineLyricsDialog({required this.song});
 
@@ -1991,16 +1991,18 @@ class _OnlineLyricsDialog extends StatefulWidget {
 class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _artistCtrl;
+  late final TextEditingController _albumCtrl;
   bool _searching = false;
   String? _error;
-  List<OnlineLyricMatch>? _results;
-  String? _installingPath;
+  List<LrcLibMatch>? _results;
+  int? _installingId;
 
   @override
   void initState() {
     super.initState();
     _titleCtrl = TextEditingController(text: widget.song.title);
     _artistCtrl = TextEditingController(text: widget.song.artist);
+    _albumCtrl = TextEditingController(text: widget.song.album);
     _search();
   }
 
@@ -2008,15 +2010,17 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
   void dispose() {
     _titleCtrl.dispose();
     _artistCtrl.dispose();
+    _albumCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _search() async {
     final title = _titleCtrl.text.trim();
     final artist = _artistCtrl.text.trim();
-    if (title.isEmpty && artist.isEmpty) {
+    final album = _albumCtrl.text.trim();
+    if (title.isEmpty && artist.isEmpty && album.isEmpty) {
       setState(() {
-        _error = 'Enter a song title or artist to search.';
+        _error = 'Enter a song title, artist or album to search.';
         _results = null;
       });
       return;
@@ -2029,37 +2033,46 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
       final results = await OnlineLyricsService.search(
         title: title,
         artist: artist,
+        album: album,
       );
       if (!mounted) return;
       setState(() {
         _searching = false;
         _results = results;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _searching = false;
-        _error =
-            'Could not search the lyrics repository. '
-            'Check your connection and try again.';
+        // LRCLIB rate-limit errors carry their own friendly message
+        // (with the Retry-After delay); everything else gets the
+        // generic connection hint.
+        _error = e is HttpException && e.message.contains('rate limit')
+            ? e.message
+            : 'Could not search LRCLIB. '
+                  'Check your connection and try again.';
         _results = null;
       });
     }
   }
 
-  Future<void> _install(OnlineLyricMatch match) async {
+  Future<void> _install(LrcLibMatch match) async {
+    final content = match.installText;
+    if (content == null) {
+      setState(() => _error = 'That result has no readable lyrics.');
+      return;
+    }
     setState(() {
-      _installingPath = match.path;
+      _installingId = match.id;
       _error = null;
     });
     try {
-      final content = await OnlineLyricsService.download(match.path);
       final parsed = LyricsService.parseLyrics(content);
       if (parsed.isEmpty) {
         if (!mounted) return;
         setState(() {
-          _installingPath = null;
-          _error = 'That file has no readable lyrics.';
+          _installingId = null;
+          _error = 'That result has no readable lyrics.';
         });
         return;
       }
@@ -2067,7 +2080,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _installingPath = null;
+        _installingId = null;
         _error =
             'Could not install those lyrics. '
             'Check that the audio folder is writable.';
@@ -2136,7 +2149,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Text(
-          'No matching lyrics in the repository yet.',
+          'No matching lyrics found on LRCLIB yet.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12.5, color: phoenix.contentWeak),
         ),
@@ -2148,7 +2161,14 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
       separatorBuilder: (_, _) => Divider(height: 1, color: phoenix.hairline),
       itemBuilder: (context, index) {
         final match = results[index];
-        final installing = _installingPath == match.path;
+        final installing = _installingId == match.id;
+        final subtitle = [
+          if (match.artistName.isNotEmpty) match.artistName,
+          if (match.albumName.isNotEmpty) match.albumName,
+          if (match.durationSeconds > 0)
+            formatDuration(Duration(seconds: match.durationSeconds)),
+          match.hasSyncedLyrics ? 'Synced' : 'Plain',
+        ].join(' · ');
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
@@ -2160,7 +2180,9 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      match.name,
+                      match.trackName.isNotEmpty
+                          ? match.trackName
+                          : widget.song.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -2170,7 +2192,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
                       ),
                     ),
                     Text(
-                      match.path,
+                      subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -2188,9 +2210,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
                 height: 34,
                 fontSize: 12,
                 style: PhoenixButtonStyle.tonal,
-                onPressed: _installingPath == null
-                    ? () => _install(match)
-                    : null,
+                onPressed: _installingId == null ? () => _install(match) : null,
               ),
             ],
           ),
@@ -2234,7 +2254,7 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
             ),
             const SizedBox(height: 6),
             Text(
-              'From the phoenix-lyrics repository on GitHub. Downloaded '
+              'From LRCLIB (lrclib.net). Downloaded '
               'lyrics are saved next to the audio file.',
               style: TextStyle(fontSize: 12, color: phoenix.contentSoft),
             ),
@@ -2254,6 +2274,8 @@ class _OnlineLyricsDialogState extends State<_OnlineLyricsDialog> {
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+            _field(_albumCtrl, 'Album'),
             const SizedBox(height: 14),
             Flexible(child: _buildResults(phoenix)),
           ],

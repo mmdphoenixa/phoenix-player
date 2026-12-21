@@ -57,11 +57,11 @@
 
 ## ⬇️ Download
 
-**[⬇️ Download Phoenix Player 1.2.1 from Releases](https://github.com/mmdphoenixa/phoenix-player/releases/latest)**
+**[⬇️ Download Phoenix Player 1.3.0 from Releases](https://github.com/mmdphoenixa/phoenix-player/releases/latest)**
 
 | File | What it is |
 |---|---|
-| `PhoenixPlayer-Setup-1.2.1.exe` | **Installer** — installs to your user profile, Start-menu + optional desktop shortcuts, proper uninstaller. Recommended for most people. |
+| `PhoenixPlayer-Setup-1.3.0.exe` | **Installer** — installs to your user profile, Start-menu + optional desktop shortcuts, proper uninstaller. Recommended for most people. |
 | `PhoenixPlayer-Portable.zip` | **Portable** — unzip anywhere and run `PhoenixPlayer.exe`. No installation, nothing written outside its folder (except settings). |
 
 > Windows 10/11 (64-bit) required. No account, no network, no telemetry.
@@ -72,6 +72,12 @@
 > It downloads the newest Setup from GitHub Releases and runs the installer
 > wizard over your current install — playlists, favorites and history are
 > preserved.
+
+---
+
+## 🆕 What's new in 1.3.0
+
+- **Online lyrics now come from [LRCLIB](https://lrclib.net)** — the Search online dialog queries the LRCLIB database by title, artist and album (empty fields are omitted) and installs synced lyrics next to your audio file with one click, replacing the small community GitHub repository.
 
 ---
 
@@ -102,7 +108,7 @@
 - **System media keys** — `Fn+F7` play/pause, `Fn+F8` next, `Fn+F9` previous (plus dedicated media keys) while the app window is focused.
 - **Resume playback** — reopening the app restores your last queue, track and exact position (paused, ready to press play). The Recently played shelf/panel remembers your last 20 tracks across restarts.
 - Long track titles **marquee-scroll** in the full and mini players instead of truncating.
-- Synced **lyrics**: `.lrc` sidecars next to your audio files, smooth highlight + auto-scroll, tap a line to seek. The built-in editor supports paste, importing an `.lrc` file, inserting a timestamp at the current playback position, and deleting lyrics. You can also search the community [phoenix-lyrics](https://github.com/mmdphoenixa/phoenix-lyrics) repository from the lyrics panel and install a match with one click.
+- Synced **lyrics**: `.lrc` sidecars next to your audio files, smooth highlight + auto-scroll, tap a line to seek. The built-in editor supports paste, importing an `.lrc` file, inserting a timestamp at the current playback position, and deleting lyrics. You can also search the [LRCLIB](https://lrclib.net) lyrics database from the lyrics panel (by title, artist and album) and install a match with one click.
 - **Sleep timer**: pause after 5–60 minutes (with a volume fade-out in the last 5 seconds) or at the end of the current track.
 
 ### 📋 Playlists
@@ -171,7 +177,7 @@ The release output lands in `build\windows\x64\runner\Release\` (`PhoenixPlayer.
 
 ```powershell
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\PhoenixPlayer.iss
-# -> dist\PhoenixPlayer-Setup-1.2.1.exe
+# -> dist\PhoenixPlayer-Setup-1.3.0.exe
 ```
 
 CI (`.github/workflows/flutter.yml`) runs `flutter analyze` + `flutter test` on every push and pull request.
